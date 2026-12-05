@@ -8,6 +8,10 @@ echo.
 set "PY="
 where py >nul 2>nul && set "PY=py -3"
 if not defined PY where python >nul 2>nul && set "PY=python"
+rem Der Microsoft-Store-Platzhalter "python" zaehlt nicht – nur ein echtes Python, das antwortet
+if defined PY (
+  %PY% --version >nul 2>nul || set "PY="
+)
 if not defined PY (
   echo   Python fehlt. Installiere Python 3.11+ von python.org ^(Haken bei "Add to PATH"^) und starte das hier neu.
   start https://www.python.org/downloads/
