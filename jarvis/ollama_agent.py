@@ -5,6 +5,7 @@ weil kleine Modelle mit zu vielen Werkzeugen durcheinanderkommen.
 """
 import asyncio
 import json
+import re
 import time
 import traceback
 from pathlib import Path
@@ -35,6 +36,13 @@ Jetzt: {now}
 Gemerkt über {user}:
 {memory}
 """
+
+
+ACTION_WORDS = re.compile(
+    r"\b(öffne|oeffne|öffnen|starte|start|schließ|schliess|beende|such|suche|finde|google|youtube|browser|website|webseite|"
+    r"seite|link|url|klick|tipp|schreib|speicher|erstell|mach|lösch|losch|verschieb|kopier|datei|ordner|desktop|download|"
+    r"programm|app|befehl|screenshot|bildschirm|ram|cpu|speicherplatz|akku|system|mail|e-mail|merk|maps|laden|cafés?)",
+    re.I)
 
 
 def _to_ollama_tool(t: dict) -> dict:
@@ -69,31 +77,70 @@ class OllamaAgent(Agent):
             user=config.USER_NAME, os=config.OS_NAME, ws=config.WORKSPACE, home=Path.home(),
             now=time.strftime("%A, %d.%m.%Y %H:%M"), memory=pc.memory_snapshot(30))
 
-    async def _chat(self, client: httpx.AsyncClient, use_tools: bool) -> dict:
+    async def _chat(self, client: httpx.AsyncClient, use_tools: bool, stream: bool = True) -> dict:
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": self._system()}] + self.history,
-            "stream": False,
+            "stream": stream,
             "options": {"num_ctx": config.OLLAMA_CTX},
-            "keep_alive": "10m",
+            "keep_alive": "30m",
         }
         if use_tools:
             body["tools"] = self._tools()
-        r = await client.post(f"{config.OLLAMA_URL}/api/chat", json=body)
-        if r.status_code >= 400:
-            raise RuntimeError(r.text[:400])
-        return r.json()["message"]
+        if not stream:
+            r = await client.post(f"{config.OLLAMA_URL}/api/chat", json=body)
+            if r.status_code >= 400:
+                raise RuntimeError(r.text[:400])
+            return r.json()["message"]
+
+        # Streaming: Text sofort anzeigen und satzweise vorlesen
+        content, calls, buf = "", [], ""
+        async with client.stream("POST", f"{config.OLLAMA_URL}/api/chat", json=body) as r:
+            if r.status_code >= 400:
+                raise RuntimeError((await r.aread()).decode(errors="replace")[:400])
+            async for line in r.aiter_lines():
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                if chunk.get("error"):
+                    raise RuntimeError(chunk["error"])
+                msg = chunk.get("message") or {}
+                if msg.get("tool_calls"):
+                    calls.extend(msg["tool_calls"])
+                piece = msg.get("content") or ""
+                if piece:
+                    content += piece
+                    buf += piece
+                    await self.emit({"type": "delta", "text": piece})
+                    # fertige Sätze schon vorlesen
+                    m = re.search(r"^(.*[.!?:])\s", buf, re.S)
+                    if m and len(m.group(1)) > 25:
+                        await self.emit({"type": "speak_chunk", "text": m.group(1)})
+                        buf = buf[m.end():]
+                if chunk.get("done"):
+                    break
+        if buf.strip() and not calls:
+            await self.emit({"type": "speak_chunk", "text": buf})
+        out = {"role": "assistant", "content": content}
+        if calls:
+            out["tool_calls"] = calls
+        return out
+
+    def _needs_tools(self, text: str) -> bool:
+        """Werkzeuge nur mitschicken, wenn die Anfrage nach einer Aktion klingt – spart viel Rechenzeit."""
+        return bool(ACTION_WORDS.search(text))
 
     async def handle(self, user_text: str):
         self.history.append({"role": "user", "content": user_text})
         self._trim(30)
         await self.emit({"type": "status", "state": "thinking"})
-        final_text = ""
+        final_text, streamed = "", False
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=5)) as client:
-                for _ in range(config.MAX_TOOL_ROUNDS):
+                for round_i in range(config.MAX_TOOL_ROUNDS):
                     try:
-                        msg = await self._chat(client, self.tools_ok)
+                        use_tools = self.tools_ok and (round_i > 0 or self._needs_tools(user_text))
+                        msg = await self._chat(client, use_tools)
                     except httpx.ConnectError:
                         raise RuntimeError("Ollama läuft nicht. Starte die Ollama-App (Lama-Symbol unten rechts) und versuch es nochmal.")
                     except RuntimeError as e:
@@ -113,9 +160,10 @@ class OllamaAgent(Agent):
 
                     if not calls:
                         final_text = text or "Dazu fällt mir gerade nichts ein."
+                        streamed = bool(text)
                         break
                     if text:
-                        await self.emit({"type": "assistant", "text": text, "speak": False})
+                        await self.emit({"type": "assistant", "text": text, "speak": False, "streamed": True})
 
                     await self.emit({"type": "status", "state": "working"})
                     for i, call in enumerate(calls):
@@ -148,7 +196,7 @@ class OllamaAgent(Agent):
             await self.emit({"type": "error", "text": str(e)})
             final_text = "Da ist ein Fehler passiert. Details stehen im Fenster."
         if final_text:
-            await self.emit({"type": "assistant", "text": final_text, "speak": True})
+            await self.emit({"type": "assistant", "text": final_text, "speak": not streamed, "streamed": streamed})
         await self.emit({"type": "status", "state": "idle"})
 
     def _trim(self, max_msgs: int = 30):
@@ -158,3 +206,12 @@ class OllamaAgent(Agent):
         while cut < len(self.history) and not (self.history[cut]["role"] == "user" and "images" not in self.history[cut]):
             cut += 1
         self.history = self.history[cut:]
+
+
+async def warm_up(model: str):
+    """Modell beim Start schon in die Grafikkarte laden, damit die erste Antwort schnell kommt."""
+    try:
+        async with httpx.AsyncClient(timeout=120) as c:
+            await c.post(f"{config.OLLAMA_URL}/api/generate", json={"model": model, "prompt": "", "keep_alive": "30m"})
+    except Exception:
+        pass

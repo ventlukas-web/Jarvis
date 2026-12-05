@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .agent import Agent
-from .ollama_agent import OllamaAgent, ollama_models
+from .ollama_agent import OllamaAgent, ollama_models, warm_up
 from .tools.browser import browser
 
 app = FastAPI(title="Jarvis")
@@ -95,6 +95,8 @@ async def ws_endpoint(ws: WebSocket):
 
     agent = make_agent()
     task: asyncio.Task | None = None
+    if provider == "ollama" and models:
+        asyncio.create_task(warm_up(ollama_model))
 
     async def hello():
         await emit({
@@ -144,6 +146,8 @@ async def ws_endpoint(ws: WebSocket):
                 config.save_settings(provider=new_p, ollama_model=new_m)
                 provider, ollama_model, models = await choose_provider()
                 agent = make_agent()
+                if provider == "ollama" and models:
+                    asyncio.create_task(warm_up(ollama_model))
                 await hello()
                 await emit({"type": "status", "state": "idle"})
     except WebSocketDisconnect:

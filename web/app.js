@@ -17,6 +17,7 @@
   const LABEL = { idle: 'SAG „JARVIS“', listening: 'ICH HÖRE', thinking: 'DENKE NACH', working: 'ARBEITE', speaking: 'SPRECHE' };
   let serverState = 'idle';
   let info = {}, switching = false;
+  let live = null, liveText = '';
   function setState(s) {
     document.body.dataset.state = s;
     document.body.className = s;
@@ -65,9 +66,25 @@
         if (!speaking) setState(m.state);
         break;
       case 'tool': add('tool', m.text); break;
+      case 'delta':
+        if (!live) { live = add('jarvis', ''); liveText = ''; }
+        liveText += m.text;
+        live.innerHTML = linkify(liveText);
+        log.scrollTop = log.scrollHeight;
+        break;
+      case 'speak_chunk':
+        sayQueued(m.text);
+        break;
       case 'assistant':
+        if (m.streamed && live) {
+          live.innerHTML = linkify(m.text);
+          live = null;
+          if (m.speak) say(m.text);
+          break;
+        }
+        live = null;
         if (m.speak) { add('jarvis', m.text); say(m.text); }
-        else add('jarvis partial', m.text);
+        else if (!m.streamed) add('jarvis partial', m.text);
         break;
       case 'error': add('error', m.text); break;
       case 'confirm': showConfirm(m); break;
@@ -141,6 +158,22 @@
       speechSynthesis.speak(u);
     });
   }
+  // Satzweise vorlesen, ohne laufende Sätze abzubrechen (für Streaming)
+  function sayQueued(text) {
+    if (!settings.speak || !('speechSynthesis' in window) || !text.trim()) return;
+    const clean = text.replace(/https?:\/\/\S+|file:\/\/\S+/g, 'der Link').replace(/[*#_`>]/g, '');
+    const u = new SpeechSynthesisUtterance(clean.trim());
+    const voice = voices.find(v => v.name === settings.voice);
+    u.lang = 'de-DE'; u.rate = settings.rate;
+    if (voice) u.voice = voice;
+    u.onstart = () => { speaking = true; setState('speaking'); };
+    u.onboundary = () => { window.jarvisPulse = 1; };
+    u.onend = u.onerror = () => {
+      setTimeout(() => { if (!speechSynthesis.speaking && !speechSynthesis.pending) { speaking = false; setState(serverState); } }, 400);
+    };
+    speechSynthesis.speak(u);
+  }
+
   function stopSpeaking() {
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     speaking = false;
