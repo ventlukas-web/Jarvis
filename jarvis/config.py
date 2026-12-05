@@ -35,7 +35,7 @@ COMPUTER_CONTROL = _bool("JARVIS_COMPUTER_CONTROL", True)
 PROVIDER = os.getenv("JARVIS_PROVIDER", "auto").strip().lower()   # auto | ollama | claude
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b").strip()
-OLLAMA_CTX = int(os.getenv("OLLAMA_CTX", "16384"))
+OLLAMA_CTX = int(os.getenv("OLLAMA_CTX", "8192"))
 OLLAMA_TOOLS = _bool("OLLAMA_TOOLS", True)
 
 # App-Fenster schließen = Jarvis beendet sich
