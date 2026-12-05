@@ -16,6 +16,7 @@
   // ---------------- Zustand / Anzeige
   const LABEL = { idle: 'SAG „JARVIS“', listening: 'ICH HÖRE', thinking: 'DENKE NACH', working: 'ARBEITE', speaking: 'SPRECHE' };
   let serverState = 'idle';
+  let info = {}, switching = false;
   function setState(s) {
     document.body.dataset.state = s;
     document.body.className = s;
@@ -46,11 +47,19 @@
 
   function handle(m) {
     switch (m.type) {
-      case 'hello':
-        $('meta').textContent = `v${m.version} · ${m.model}`;
-        if (!m.has_key) add('error', 'Kein API-Key: trag ANTHROPIC_API_KEY in die Datei .env ein und starte Jarvis neu.');
-        else if (!log.children.length) add('jarvis', `Bereit, ${m.user}.`);
+      case 'hello': {
+        info = m;
+        const where = m.provider === 'ollama' ? 'lokal' : 'Claude';
+        $('meta').textContent = `v${m.version} · ${m.model} (${where})`;
+        fillModels();
+        if (m.provider === 'ollama' && !m.ollama_running)
+          add('error', 'Ollama läuft nicht oder hat kein Modell. Starte die Ollama-App und lade ein Modell (z. B. ollama run gemma4:12b).');
+        else if (m.provider === 'claude' && !m.has_key)
+          add('error', 'Kein Claude API-Key in .env – oder stell im Zahnrad auf „Lokal (Ollama)“ um.');
+        else if (!log.children.length || switching) add('jarvis', `Bereit, ${m.user}. Ich laufe mit ${m.model}.`);
+        switching = false;
         break;
+      }
       case 'status':
         serverState = m.state;
         if (!speaking) setState(m.state);
@@ -213,6 +222,20 @@
   $('micBtn').onclick = () => { micOn ? stopMic() : startMic(); settings.mic = micOn; store.set('mic', micOn); };
 
   // ---------------- Einstellungs-Dialog
+  function fillModels() {
+    const sel = $('modelSel');
+    sel.innerHTML = '';
+    for (const name of (info.ollama_models || [])) {
+      const o = document.createElement('option');
+      o.value = o.textContent = name;
+      sel.appendChild(o);
+    }
+    if (info.provider === 'ollama') sel.value = info.model;
+    $('providerSel').value = info.provider || 'ollama';
+    $('modelRow').style.display = $('providerSel').value === 'ollama' ? '' : 'none';
+  }
+  $('providerSel').onchange = () => { $('modelRow').style.display = $('providerSel').value === 'ollama' ? '' : 'none'; };
+
   $('settingsBtn').onclick = () => {
     $('rateIn').value = settings.rate; $('speakIn').checked = settings.speak; $('wakeIn').checked = settings.wake;
     $('settings').hidden = false;
@@ -222,6 +245,11 @@
     settings.speak = $('speakIn').checked; settings.wake = $('wakeIn').checked;
     for (const k of ['voice', 'rate', 'speak', 'wake']) store.set(k, settings[k]);
     $('settings').hidden = true; setState(serverState);
+    const p = $('providerSel').value, mdl = $('modelSel').value;
+    if (p !== info.provider || (p === 'ollama' && mdl && mdl !== info.model)) {
+      switching = true;
+      send({ type: 'set_provider', provider: p, ollama_model: mdl });
+    }
   };
   $('resetBtn').onclick = () => { send({ type: 'reset' }); log.innerHTML = ''; $('settings').hidden = true; };
 

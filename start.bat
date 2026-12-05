@@ -13,5 +13,8 @@ if exist .git (
 )
 .venv\Scripts\python.exe -m pip install -r requirements.txt -q --disable-pip-version-check
 
+rem Desktop-Verknuepfung "Jarvis" anlegen (falls noch nicht da)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $d 'Jarvis.lnk'; if(-not (Test-Path $l)){ $s=(New-Object -ComObject WScript.Shell).CreateShortcut($l); $s.TargetPath='%~dp0start.bat'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0web\icon.ico'; $s.WindowStyle=7; $s.Description='J.A.R.V.I.S.'; $s.Save() }" >nul 2>nul
+
 .venv\Scripts\python.exe main.py
-pause
+if errorlevel 1 pause

@@ -1,6 +1,6 @@
 # J.A.R.V.I.S.
 
-Dein persönlicher KI-Assistent für Windows und macOS – mit Sprachsteuerung, Browser-Steuerung, Website-Bau und PC-Steuerung. Läuft lokal, denkt mit der Claude API.
+Dein persönlicher KI-Assistent für Windows und macOS – eigenes App-Fenster, Sprachein- und -ausgabe, Browser-Steuerung, Website-Bau und PC-Steuerung. Denkt **lokal und gratis mit Ollama** (z. B. Gemma 4) oder mit der **Claude API**.
 
 ## Was er kann
 
@@ -16,7 +16,7 @@ Dein persönlicher KI-Assistent für Windows und macOS – mit Sprachsteuerung, 
 
 ## Installation
 
-Voraussetzungen: **Python 3.11+**, **Google Chrome oder Edge** (für die Spracherkennung), **Git** (für Auto-Update), ein **Claude API-Key** von console.anthropic.com.
+Voraussetzungen: **Python 3.11+**, **Google Chrome oder Edge** (App-Fenster + Spracherkennung), **Git** (für Auto-Update) und entweder **Ollama** mit einem Modell (gratis, `ollama run gemma4:12b`) oder ein **Claude API-Key** von console.anthropic.com.
 
 ```bash
 git clone https://github.com/ventlukas-web/Jarvis.git
@@ -26,7 +26,11 @@ cd Jarvis
 - **Windows:** `install.bat` doppelklicken, danach immer `start.bat`
 - **macOS:** im Terminal einmal `bash install.sh`, danach `start.command` doppelklicken
 
-Beim ersten Start öffnet sich die Oberfläche unter `http://localhost:8765`. Mikrofon erlauben – fertig.
+Jarvis öffnet sich als **eigenes App-Fenster** (ohne Browserleisten). Beim ersten Start Mikrofon erlauben – fertig. Unter Windows legt `start.bat` eine **Jarvis-Verknüpfung mit Icon auf dem Desktop** an. Fenster schließen = Jarvis beendet sich.
+
+## Lokal oder Claude
+
+Im Zahnrad oben rechts wählst du **KI: Lokal (Ollama)** oder **Claude API** und das lokale Modell. Lokal ist gratis und offline, aber schwächer bei langen Browser-/PC-Aufgaben. Kann ein Modell keine Werkzeuge, chattet Jarvis damit einfach normal.
 
 ## Vollzugriff einrichten
 

@@ -1,6 +1,7 @@
 """Lokaler Server: liefert die Oberfläche und verbindet sie per WebSocket mit dem Agenten."""
 import asyncio
 import json
+import os
 import uuid
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -9,10 +10,13 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .agent import Agent
+from .ollama_agent import OllamaAgent, ollama_models
 from .tools.browser import browser
 
 app = FastAPI(title="Jarvis")
 app.mount("/static", StaticFiles(directory=str(config.WEB_DIR)), name="static")
+
+_connections = 0
 
 
 @app.get("/")
@@ -25,13 +29,40 @@ async def _shutdown():
     await browser.close()
 
 
+async def _exit_if_closed():
+    """App-Fenster zu und kein neues innerhalb von 20 s → Jarvis beenden."""
+    await asyncio.sleep(20)
+    if _connections == 0 and config.EXIT_ON_CLOSE:
+        print("  Fenster geschlossen – Jarvis beendet sich.")
+        try:
+            await browser.close()
+        finally:
+            os._exit(0)
+
+
+async def choose_provider() -> tuple[str, str, list[str]]:
+    """(provider, ollama_model, installierte_modelle)"""
+    saved = config.load_settings()
+    models = await ollama_models()
+    provider = saved.get("provider") or config.PROVIDER
+    if provider not in ("ollama", "claude"):
+        provider = "ollama" if models else "claude"
+    model = saved.get("ollama_model") or config.OLLAMA_MODEL
+    if models and model not in models:
+        # gleiches Modell mit anderem Tag (z.B. "gemma4:latest") bevorzugen
+        base = model.split(":")[0]
+        model = next((m for m in models if m.split(":")[0] == base), models[0])
+    return provider, model, models
+
+
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
-    # nur lokale Verbindungen
+    global _connections
     if ws.client and ws.client.host not in ("127.0.0.1", "::1", "localhost"):
         await ws.close()
         return
     await ws.accept()
+    _connections += 1
 
     pending: dict[str, asyncio.Future] = {}
     send_lock = asyncio.Lock()
@@ -55,11 +86,25 @@ async def ws_endpoint(ws: WebSocket):
         finally:
             pending.pop(cid, None)
 
-    agent = Agent(emit, confirm)
+    provider, ollama_model, models = await choose_provider()
+
+    def make_agent():
+        if provider == "ollama":
+            return OllamaAgent(emit, confirm, ollama_model)
+        return Agent(emit, confirm)
+
+    agent = make_agent()
     task: asyncio.Task | None = None
 
-    await emit({"type": "hello", "user": config.USER_NAME, "model": config.MODEL,
-                "version": config.VERSION, "has_key": bool(config.API_KEY)})
+    async def hello():
+        await emit({
+            "type": "hello", "user": config.USER_NAME, "version": config.VERSION,
+            "provider": provider, "model": ollama_model if provider == "ollama" else config.MODEL,
+            "claude_model": config.MODEL, "ollama_models": models,
+            "has_key": config.HAS_CLAUDE_KEY, "ollama_running": bool(models),
+        })
+
+    await hello()
 
     try:
         while True:
@@ -69,8 +114,8 @@ async def ws_endpoint(ws: WebSocket):
                 text = (msg.get("text") or "").strip()
                 if not text:
                     continue
-                if not config.API_KEY:
-                    await emit({"type": "error", "text": "Kein ANTHROPIC_API_KEY in der .env-Datei."})
+                if provider == "claude" and not config.HAS_CLAUDE_KEY:
+                    await emit({"type": "error", "text": "Kein Claude API-Key in .env – oder stell im Zahnrad auf die lokale KI (Ollama) um."})
                     continue
                 if task and not task.done():
                     await emit({"type": "error", "text": "Ich arbeite noch – sag „Stopp“ oder warte kurz."})
@@ -91,6 +136,21 @@ async def ws_endpoint(ws: WebSocket):
                     task.cancel()
                 agent.reset()
                 await emit({"type": "status", "state": "idle"})
+            elif kind == "set_provider":
+                if task and not task.done():
+                    task.cancel()
+                new_p = msg.get("provider", provider)
+                new_m = msg.get("ollama_model") or ollama_model
+                config.save_settings(provider=new_p, ollama_model=new_m)
+                provider, ollama_model, models = await choose_provider()
+                agent = make_agent()
+                await hello()
+                await emit({"type": "status", "state": "idle"})
     except WebSocketDisconnect:
+        pass
+    finally:
+        _connections -= 1
         if task and not task.done():
             task.cancel()
+        if _connections == 0:
+            asyncio.create_task(_exit_if_closed())

@@ -31,6 +31,37 @@ CONFIRM_DANGEROUS = _bool("JARVIS_CONFIRM_DANGEROUS", True)
 WEB_SEARCH = _bool("JARVIS_WEB_SEARCH", True)
 COMPUTER_CONTROL = _bool("JARVIS_COMPUTER_CONTROL", True)
 
+# Lokale KI über Ollama
+PROVIDER = os.getenv("JARVIS_PROVIDER", "auto").strip().lower()   # auto | ollama | claude
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b").strip()
+OLLAMA_CTX = int(os.getenv("OLLAMA_CTX", "16384"))
+OLLAMA_TOOLS = _bool("OLLAMA_TOOLS", True)
+
+# App-Fenster schließen = Jarvis beendet sich
+EXIT_ON_CLOSE = _bool("JARVIS_EXIT_ON_CLOSE", True)
+
+HAS_CLAUDE_KEY = API_KEY.startswith("sk-ant-") and "..." not in API_KEY
+
+# In der App gewählte Einstellungen (KI, Modell) – überschreiben die .env
+SETTINGS_FILE = DATA_DIR / "settings.json"
+
+
+def load_settings() -> dict:
+    import json
+    try:
+        return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_settings(**kw) -> dict:
+    import json
+    s = load_settings()
+    s.update(kw)
+    SETTINGS_FILE.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+    return s
+
 OS_NAME = {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").exists() else "dev"
 
