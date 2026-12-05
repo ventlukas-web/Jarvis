@@ -16,11 +16,13 @@ URL = f"http://localhost:{config.PORT}"
 def _find_browser() -> str | None:
     """Chrome oder Edge – beide können App-Fenster und Spracherkennung."""
     if config.OS_NAME == "windows":
-        for p in (r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
+        edge = (r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
+                r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe")
+        chrome = (r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
                   r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
-                  r"%LocalAppData%\Google\Chrome\Application\chrome.exe",
-                  r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
-                  r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"):
+                  r"%LocalAppData%\Google\Chrome\Application\chrome.exe")
+        order = chrome + edge if config.APP_BROWSER == "chrome" else edge + chrome
+        for p in order:
             p = os.path.expandvars(p)
             if os.path.exists(p):
                 return p
@@ -42,12 +44,12 @@ def open_window():
         print("  Chrome/Edge nicht gefunden – öffne im Standardbrowser (ohne Spracherkennung in Firefox/Safari).")
         webbrowser.open(URL)
         return
-    profile = config.DATA_DIR / "app-window"
-    subprocess.Popen([
-        exe, f"--app={URL}", f"--user-data-dir={profile}",
-        "--window-size=1280,820", "--no-first-run", "--no-default-browser-check",
-        "--autoplay-policy=no-user-gesture-required",
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    args = [exe, f"--app={URL}", "--window-size=1280,820", "--autoplay-policy=no-user-gesture-required"]
+    if config.APP_PROFILE == "separate":
+        # eigenes Profil: Mikrofon muss dort extra eingestellt werden
+        args += [f"--user-data-dir={config.DATA_DIR / 'app-window'}", "--no-first-run", "--no-default-browser-check"]
+    # Standard: normales Browser-Profil → gleiche Mikrofon-Einstellung wie im Browser
+    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def already_running() -> bool:

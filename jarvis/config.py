@@ -41,6 +41,10 @@ OLLAMA_TOOLS = _bool("OLLAMA_TOOLS", True)
 # App-Fenster schließen = Jarvis beendet sich
 EXIT_ON_CLOSE = _bool("JARVIS_EXIT_ON_CLOSE", True)
 
+# App-Fenster: Browser (edge | chrome) und Profil (shared = gleiche Einstellungen wie dein Browser | separate)
+APP_BROWSER = os.getenv("JARVIS_APP_BROWSER", "edge").strip().lower()
+APP_PROFILE = os.getenv("JARVIS_APP_PROFILE", "shared").strip().lower()
+
 # Beim Start automatisch die neueste Version von GitHub holen
 AUTO_UPDATE = _bool("JARVIS_AUTO_UPDATE", True)
 
