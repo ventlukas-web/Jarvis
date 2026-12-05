@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>J.A.R.V.I.S.</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="orb"></canvas>
+    <svg id="rings" viewBox="-200 -200 400 400" aria-hidden="true">
+      <circle r="170" class="ring r1"/>
+      <circle r="182" class="ring r2"/>
+      <circle r="160" class="ring r3"/>
+    </svg>
+    <div id="status">SAG „JARVIS“</div>
+    <div id="interim"></div>
+  </div>
+
+  <aside id="panel">
+    <header>
+      <div class="brand">J.A.R.V.I.S.</div>
+      <div id="meta"></div>
+      <button id="settingsBtn" title="Einstellungen">⚙</button>
+    </header>
+    <div id="log"></div>
+    <form id="bar">
+      <button type="button" id="micBtn" title="Mikrofon an/aus">🎙</button>
+      <input id="input" autocomplete="off" placeholder="Schreib Jarvis etwas … oder sag „Jarvis“">
+      <button type="button" id="stopBtn" title="Stopp">■</button>
+    </form>
+  </aside>
+
+  <div id="modal" hidden>
+    <div class="card">
+      <div id="mTitle"></div>
+      <pre id="mDetail"></pre>
+      <div class="actions">
+        <button id="mNo">Nein</button>
+        <button id="mYes" class="primary">Ja</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings" hidden>
+    <div class="card">
+      <div class="title">Einstellungen</div>
+      <label>Stimme <select id="voiceSel"></select></label>
+      <label>Tempo <input id="rateIn" type="range" min="0.7" max="1.5" step="0.05" value="1.05"></label>
+      <label><input id="speakIn" type="checkbox" checked> Antworten vorlesen</label>
+      <label><input id="wakeIn" type="checkbox" checked> Nur nach „Jarvis“ zuhören</label>
+      <div class="actions">
+        <button id="resetBtn">Gespräch leeren</button>
+        <button id="closeSettings" class="primary">Fertig</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/orb.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

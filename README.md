@@ -1,0 +1,68 @@
+# J.A.R.V.I.S.
+
+Dein persönlicher KI-Assistent für Windows und macOS – mit Sprachsteuerung, Browser-Steuerung, Website-Bau und PC-Steuerung. Läuft lokal, denkt mit der Claude API.
+
+## Was er kann
+
+| Bereich | Beispiele |
+|---|---|
+| **Sprache** | „Jarvis“ sagen → er hört zu und antwortet laut. Oder einfach tippen. |
+| **Browser** | Seiten öffnen, klicken, Formulare ausfüllen, recherchieren, Websuche |
+| **Google Maps** | „Jarvis, such Cafés in Graz ohne Website“ → Name, Bewertung, Adresse, Telefon |
+| **Websites** | „Bau eine Landingpage für die Rösterei“ → fertige HTML-Seite + Vorschau |
+| **PC** | Apps öffnen, Dateien lesen/schreiben, Shell-Befehle, Bildschirm ansehen |
+| **Mails** | Entwürfe im Mailprogramm öffnen – senden tust du selbst |
+| **Gedächtnis** | „Merk dir, dass …“ – bleibt über Neustarts erhalten |
+
+## Installation
+
+Voraussetzungen: **Python 3.11+**, **Google Chrome oder Edge** (für die Spracherkennung), **Git** (für Auto-Update), ein **Claude API-Key** von console.anthropic.com.
+
+```bash
+git clone https://github.com/ventlukas-web/Jarvis.git
+cd Jarvis
+```
+
+- **Windows:** `install.bat` doppelklicken, danach immer `start.bat`
+- **macOS:** im Terminal einmal `bash install.sh`, danach `start.command` doppelklicken
+
+Beim ersten Start öffnet sich die Oberfläche unter `http://localhost:8765`. Mikrofon erlauben – fertig.
+
+## Auto-Update
+
+`start.bat` / `start.command` machen bei jedem Start `git pull`. Neue Versionen kommen also automatisch, solange du per `git clone` installiert hast.
+
+## Einstellungen (`.env`)
+
+| Variable | Bedeutung |
+|---|---|
+| `ANTHROPIC_API_KEY` | dein Claude API-Key |
+| `JARVIS_MODEL` | `claude-sonnet-5-5` (Standard) oder `claude-opus-5-5` |
+| `JARVIS_USER_NAME` | wie Jarvis dich nennt |
+| `JARVIS_CONFIRM_DANGEROUS` | `true` = Nachfrage vor Shell-Befehlen und Schreiben außerhalb des Workspace |
+| `JARVIS_WEB_SEARCH` | Websuche über die Claude API an/aus |
+
+Stimme, Tempo und Wake-Word stellst du im Zahnrad oben rechts ein.
+
+## Sicherheit
+
+- Shell-Befehle und Dateien außerhalb von `workspace/` nur nach deinem **Ja**.
+- Mails nur als **Entwurf**. Achtung: Unverlangte Werbe-Mails an Firmen sind in Österreich (TKG) und Deutschland (UWG) ohne vorherige Zustimmung verboten.
+- Keine Passwörter, Zahlungen oder Käufe. Logins machst du selbst im Jarvis-Browserfenster – das Profil bleibt gespeichert.
+- Die Oberfläche ist nur von deinem eigenen PC erreichbar (127.0.0.1).
+
+## Ordner
+
+```
+main.py            Start
+jarvis/agent.py    Gehirn (Claude + Werkzeuge)
+jarvis/tools/      Browser, Google Maps, PC, Gedächtnis
+web/               Oberfläche (Partikel-Orb, Sprache)
+workspace/         Jarvis' Arbeitsordner, Websites unter workspace/sites/
+data/              Gedächtnis, Browser-Profil
+```
+
+## Bekannte Grenzen
+
+- Google Maps ändert gelegentlich sein Layout – dann liefert `maps_find_places` weniger Felder, bis es angepasst wird.
+- Spracherkennung läuft über die Web Speech API von Chrome/Edge (braucht Internet). Firefox und Safari: nur Tippen.

@@ -1,0 +1,235 @@
+// Oberfläche: WebSocket zum Agenten, Spracherkennung (Wake-Word „Jarvis“), Sprachausgabe.
+(() => {
+  const $ = id => document.getElementById(id);
+  const log = $('log'), input = $('input'), statusEl = $('status'), interimEl = $('interim');
+
+  // ---------------- Einstellungen (localStorage kann fehlen → try/catch)
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('jarvis.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('jarvis.' + k, JSON.stringify(v)); } catch {} },
+  };
+  const settings = {
+    voice: store.get('voice', ''), rate: store.get('rate', 1.05),
+    speak: store.get('speak', true), wake: store.get('wake', true), mic: store.get('mic', true),
+  };
+
+  // ---------------- Zustand / Anzeige
+  const LABEL = { idle: 'SAG „JARVIS“', listening: 'ICH HÖRE', thinking: 'DENKE NACH', working: 'ARBEITE', speaking: 'SPRECHE' };
+  let serverState = 'idle';
+  function setState(s) {
+    document.body.dataset.state = s;
+    document.body.className = s;
+    statusEl.textContent = (s === 'idle' && !settings.wake) ? 'ICH HÖRE' : LABEL[s] || s.toUpperCase();
+  }
+  setState('idle');
+
+  function esc(t) { return t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function linkify(t) { return esc(t).replace(/(https?:\/\/[^\s<]+|file:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+  function add(kind, text) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + kind;
+    d.innerHTML = linkify(text);
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+    return d;
+  }
+
+  // ---------------- WebSocket
+  let ws, retry = 0;
+  function connect() {
+    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onopen = () => { retry = 0; };
+    ws.onclose = () => { setTimeout(connect, Math.min(5000, 500 * ++retry)); $('meta').textContent = 'getrennt – verbinde neu …'; };
+    ws.onmessage = ev => handle(JSON.parse(ev.data));
+  }
+  const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
+
+  function handle(m) {
+    switch (m.type) {
+      case 'hello':
+        $('meta').textContent = `v${m.version} · ${m.model}`;
+        if (!m.has_key) add('error', 'Kein API-Key: trag ANTHROPIC_API_KEY in die Datei .env ein und starte Jarvis neu.');
+        else if (!log.children.length) add('jarvis', `Bereit, ${m.user}.`);
+        break;
+      case 'status':
+        serverState = m.state;
+        if (!speaking) setState(m.state);
+        break;
+      case 'tool': add('tool', m.text); break;
+      case 'assistant':
+        if (m.speak) { add('jarvis', m.text); say(m.text); }
+        else add('jarvis partial', m.text);
+        break;
+      case 'error': add('error', m.text); break;
+      case 'confirm': showConfirm(m); break;
+    }
+  }
+
+  function userSays(text) {
+    text = text.trim();
+    if (!text) return;
+    stopSpeaking();
+    add('user', text);
+    send({ type: 'user', text });
+  }
+
+  $('bar').addEventListener('submit', e => { e.preventDefault(); userSays(input.value); input.value = ''; });
+  $('stopBtn').onclick = () => { stopSpeaking(); send({ type: 'stop' }); };
+
+  // ---------------- Bestätigungs-Dialog
+  let confirmId = null;
+  function showConfirm(m) {
+    confirmId = m.id;
+    $('mTitle').textContent = m.title;
+    $('mDetail').textContent = m.detail;
+    $('modal').hidden = false;
+    say(m.title === 'Jarvis fragt' ? m.detail : m.title, true);
+  }
+  function answer(ok) {
+    if (!confirmId) return;
+    send({ type: 'confirm_reply', id: confirmId, ok });
+    confirmId = null;
+    $('modal').hidden = true;
+  }
+  $('mYes').onclick = () => answer(true);
+  $('mNo').onclick = () => answer(false);
+
+  // ---------------- Sprachausgabe
+  let speaking = false, voices = [];
+  function loadVoices() {
+    voices = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('de'));
+    const sel = $('voiceSel');
+    sel.innerHTML = '';
+    for (const v of voices) {
+      const o = document.createElement('option');
+      o.value = v.name; o.textContent = `${v.name} (${v.lang})`;
+      sel.appendChild(o);
+    }
+    if (!settings.voice) {
+      const pref = voices.find(v => /Conrad|Stefan|Markus|Yannick|Killian|Jonas|Florian/i.test(v.name))
+        || voices.find(v => /Google/i.test(v.name)) || voices[0];
+      if (pref) settings.voice = pref.name;
+    }
+    sel.value = settings.voice;
+  }
+  if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+  function say(text, force = false) {
+    if ((!settings.speak && !force) || !('speechSynthesis' in window) || !text.trim()) return;
+    speechSynthesis.cancel();
+    // Chrome bricht lange Texte ab → in Sätze teilen
+    const clean = text.replace(/https?:\/\/\S+|file:\/\/\S+/g, 'der Link').replace(/[*#_`>]/g, '');
+    const parts = clean.match(/[^.!?\n]+[.!?]?/g) || [clean];
+    const voice = voices.find(v => v.name === settings.voice);
+    parts.forEach((p, i) => {
+      if (!p.trim()) return;
+      const u = new SpeechSynthesisUtterance(p.trim());
+      u.lang = 'de-DE'; u.rate = settings.rate;
+      if (voice) u.voice = voice;
+      u.onstart = () => { speaking = true; setState('speaking'); };
+      u.onboundary = () => { window.jarvisPulse = 1; };
+      if (i === parts.length - 1) u.onend = u.onerror = () => { setTimeout(() => { speaking = false; setState(serverState); }, 400); };
+      speechSynthesis.speak(u);
+    });
+  }
+  function stopSpeaking() {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    speaking = false;
+    setState(serverState);
+  }
+
+  // ---------------- Spracherkennung
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const WAKE = /\b(jarvis|javis|jarwis|dschawis|tschawis|jervis|charvis)\b[,.!?\s]*/i;
+  let rec = null, micOn = false, awakeUntil = 0;
+
+  function micUI() { $('micBtn').classList.toggle('on', micOn); }
+
+  function startMic() {
+    if (!SR) {
+      add('error', 'Spracherkennung geht nur in Chrome oder Edge. Tippen funktioniert überall.');
+      return;
+    }
+    rec = new SR();
+    rec.lang = 'de-DE';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) onHeard(r[0].transcript);
+        else interim += r[0].transcript;
+      }
+      interimEl.textContent = interim;
+      if (interim && WAKE.test(interim) && !speaking) setState('listening');
+    };
+    rec.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        add('error', 'Mikrofon blockiert – erlaube es oben in der Adressleiste.');
+        micOn = false; micUI();
+      }
+    };
+    rec.onend = () => { if (micOn) setTimeout(() => { try { rec.start(); } catch {} }, 250); };
+    try { rec.start(); micOn = true; } catch {}
+    micUI();
+  }
+  function stopMic() { micOn = false; try { rec && rec.abort(); } catch {} micUI(); interimEl.textContent = ''; }
+
+  function onHeard(raw) {
+    interimEl.textContent = '';
+    const text = raw.trim();
+    if (!text) return;
+    const low = text.toLowerCase();
+
+    // Während Jarvis spricht: nur „Stopp“ zählt (sonst hört er sich selbst)
+    if (speaking) {
+      if (/\b(stopp?|halt|ruhe|still)\b/.test(low)) stopSpeaking();
+      return;
+    }
+    if (/^(jarvis[,\s]*)?(stopp?|abbrechen|halt)[.!]?$/i.test(text)) {
+      send({ type: 'stop' }); add('tool', 'Stopp'); return;
+    }
+    if (!settings.wake) { userSays(text); return; }
+
+    if (Date.now() < awakeUntil) { awakeUntil = 0; userSays(text); return; }
+    const m = text.match(WAKE);
+    if (!m) { if (serverState === 'idle') setState('idle'); return; }
+    const rest = text.slice(m.index + m[0].length).trim();
+    if (rest.length > 2) userSays(rest);
+    else { awakeUntil = Date.now() + 8000; setState('listening'); beep(); }
+  }
+
+  function beep() {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = 880; g.gain.value = 0.06;
+      o.connect(g); g.connect(ac.destination);
+      o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.25); o.stop(ac.currentTime + 0.26);
+    } catch {}
+  }
+
+  $('micBtn').onclick = () => { micOn ? stopMic() : startMic(); settings.mic = micOn; store.set('mic', micOn); };
+
+  // ---------------- Einstellungs-Dialog
+  $('settingsBtn').onclick = () => {
+    $('rateIn').value = settings.rate; $('speakIn').checked = settings.speak; $('wakeIn').checked = settings.wake;
+    $('settings').hidden = false;
+  };
+  $('closeSettings').onclick = () => {
+    settings.voice = $('voiceSel').value; settings.rate = +$('rateIn').value;
+    settings.speak = $('speakIn').checked; settings.wake = $('wakeIn').checked;
+    for (const k of ['voice', 'rate', 'speak', 'wake']) store.set(k, settings[k]);
+    $('settings').hidden = true; setState(serverState);
+  };
+  $('resetBtn').onclick = () => { send({ type: 'reset' }); log.innerHTML = ''; $('settings').hidden = true; };
+
+  document.addEventListener('keydown', e => {
+    if (!$('modal').hidden) { if (e.key === 'Enter') answer(true); if (e.key === 'Escape') answer(false); }
+    else if (e.key === 'Escape') { stopSpeaking(); send({ type: 'stop' }); }
+  });
+
+  connect();
+  if (settings.mic) startMic();
+})();

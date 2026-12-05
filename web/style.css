@@ -1,0 +1,70 @@
+:root {
+  --bg: #04070c;
+  --panel: rgba(10, 18, 28, 0.82);
+  --line: rgba(120, 200, 255, 0.14);
+  --text: #d8e9f5;
+  --muted: #6f8597;
+  --accent: #5fd0ff;
+  --warn: #ffb35c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 15px/1.5 "Segoe UI", -apple-system, system-ui, sans-serif; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+#stage { position: fixed; inset: 0 420px 0 0; display: grid; place-items: center; }
+#orb { position: absolute; inset: 0; width: 100%; height: 100%; }
+#rings { position: absolute; width: min(70vh, 60vw); height: min(70vh, 60vw); pointer-events: none; }
+.ring { fill: none; stroke: var(--accent); transform-origin: center; }
+.r1 { stroke-width: 1.2; stroke-dasharray: 220 60 40 60; opacity: .55; animation: spin 18s linear infinite; }
+.r2 { stroke-width: 3; stroke-dasharray: 2 6; opacity: .35; animation: spin 40s linear infinite reverse; }
+.r3 { stroke-width: .8; stroke-dasharray: 90 500; opacity: .7; animation: spin 7s linear infinite; }
+body.thinking .r1, body.working .r1 { animation-duration: 4s; }
+body.thinking .r3, body.working .r3 { animation-duration: 1.6s; }
+body.working .ring { stroke: var(--warn); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#status { position: absolute; bottom: 12vh; letter-spacing: .35em; font-size: 12px; color: var(--muted); }
+body.listening #status, body.speaking #status { color: var(--accent); }
+#interim { position: absolute; bottom: 7vh; max-width: 70%; text-align: center; color: var(--muted); font-style: italic; }
+
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: 420px; display: flex; flex-direction: column;
+  background: var(--panel); border-left: 1px solid var(--line); backdrop-filter: blur(10px); }
+header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 600; letter-spacing: .25em; color: var(--accent); }
+#meta { flex: 1; font-size: 11px; color: var(--muted); }
+#settingsBtn { background: none; border: 0; font-size: 18px; color: var(--muted); }
+
+#log { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.msg { padding: 9px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; word-wrap: break-word; }
+.msg.user { align-self: flex-end; background: rgba(95, 208, 255, .14); }
+.msg.jarvis { align-self: flex-start; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.msg.jarvis.partial { opacity: .7; font-size: 13px; }
+.msg.tool { align-self: flex-start; font-size: 12px; color: var(--muted); padding: 0 4px; }
+.msg.tool::before { content: "› "; color: var(--accent); }
+.msg.error { align-self: stretch; font-size: 13px; color: #ff8d8d; border: 1px solid rgba(255, 120, 120, .3); }
+.msg a { color: var(--accent); }
+
+#bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+#input { flex: 1; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--text); padding: 10px 12px; font: inherit; outline: none; }
+#input:focus { border-color: var(--accent); }
+#bar button { width: 42px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+#micBtn.on { background: rgba(95, 208, 255, .2); border-color: var(--accent); }
+
+#modal, #settings { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: grid; place-items: center; z-index: 10; }
+[hidden] { display: none !important; }
+.card { width: min(480px, 92vw); background: #0b141f; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+#mTitle, .card .title { font-weight: 600; margin-bottom: 10px; }
+#mDetail { white-space: pre-wrap; background: rgba(255, 255, 255, .04); padding: 10px; border-radius: 8px;
+  max-height: 40vh; overflow: auto; font-size: 13px; }
+.card label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
+.card select { max-width: 260px; background: #111d2a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.actions button { padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: none; }
+.actions .primary { background: var(--accent); color: #04121c; border: 0; font-weight: 600; }
+
+@media (max-width: 900px) {
+  #stage { inset: 0 0 55vh 0; }
+  #panel { width: 100%; top: 45vh; }
+}
