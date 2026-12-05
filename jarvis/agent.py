@@ -3,13 +3,47 @@ import asyncio
 import json
 import time
 import traceback
+from pathlib import Path
 from typing import Awaitable, Callable
 
 from anthropic import AsyncAnthropic
 
 from . import config
-from .tools import pc
+from .tools import computer, pc
 from .tools.browser import browser
+
+COMPUTER_TOOLS: list[dict] = [
+    {"name": "computer_screenshot", "description": "Screenshot des ganzen Bildschirms mit Koordinatensystem. Immer zuerst aufrufen, bevor du mit der Maus klickst, und danach zur Kontrolle.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "mouse_click", "description": "Klickt auf Bildschirm-Koordinaten (aus dem letzten computer_screenshot). clicks=2 für Doppelklick, button='right' für Rechtsklick.",
+     "input_schema": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "button": {"type": "string", "enum": ["left", "right", "middle"]}, "clicks": {"type": "integer"}}, "required": ["x", "y"]}},
+    {"name": "mouse_move", "description": "Bewegt die Maus (z.B. für Hover-Menüs).",
+     "input_schema": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}}, "required": ["x", "y"]}},
+    {"name": "mouse_drag", "description": "Zieht mit gedrückter linker Maustaste von (x1,y1) nach (x2,y2).",
+     "input_schema": {"type": "object", "properties": {"x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"}, "y2": {"type": "number"}}, "required": ["x1", "y1", "x2", "y2"]}},
+    {"name": "mouse_scroll", "description": "Scrollt (positiv = hoch, negativ = runter), optional an Position x,y.",
+     "input_schema": {"type": "object", "properties": {"amount": {"type": "integer"}, "x": {"type": "number"}, "y": {"type": "number"}}, "required": ["amount"]}},
+    {"name": "keyboard_type", "description": "Tippt Text ins gerade aktive Fenster (Umlaute gehen). enter=true drückt danach Enter.",
+     "input_schema": {"type": "object", "properties": {"text": {"type": "string"}, "enter": {"type": "boolean"}}, "required": ["text"]}},
+    {"name": "keyboard_keys", "description": "Drückt eine Taste oder Kombination, z.B. ['enter'], ['ctrl','c'], ['alt','tab'], ['command','space'], ['win'].",
+     "input_schema": {"type": "object", "properties": {"keys": {"type": "array", "items": {"type": "string"}}}, "required": ["keys"]}},
+    {"name": "clipboard_get", "description": "Liest den Text in der Zwischenablage.", "input_schema": {"type": "object", "properties": {}}},
+    {"name": "clipboard_set", "description": "Legt Text in die Zwischenablage.",
+     "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
+    {"name": "search_files", "description": "Sucht Dateien/Ordner auf dem ganzen PC nach Namen ('*.pdf', 'rechnung'), optional mit Textinhalt. root z.B. '~', '~/Desktop', 'C:/', '/Volumes/USB'.",
+     "input_schema": {"type": "object", "properties": {"pattern": {"type": "string"}, "root": {"type": "string"}, "max_results": {"type": "integer"}, "contains": {"type": "string"}}, "required": ["pattern"]}},
+    {"name": "move_path", "description": "Verschiebt oder benennt eine Datei/einen Ordner um.",
+     "input_schema": {"type": "object", "properties": {"src": {"type": "string"}, "dst": {"type": "string"}}, "required": ["src", "dst"]}},
+    {"name": "copy_path", "description": "Kopiert eine Datei/einen Ordner.",
+     "input_schema": {"type": "object", "properties": {"src": {"type": "string"}, "dst": {"type": "string"}}, "required": ["src", "dst"]}},
+    {"name": "trash_path", "description": "Verschiebt eine Datei/einen Ordner in den Papierkorb (wiederherstellbar). Nutzer bestätigt.",
+     "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+    {"name": "list_processes", "description": "Laufende Programme mit RAM-Verbrauch, optional gefiltert.",
+     "input_schema": {"type": "object", "properties": {"filter": {"type": "string"}}}},
+    {"name": "kill_process", "description": "Beendet ein Programm per Name (z.B. 'chrome.exe') oder PID. Nutzer bestätigt.",
+     "input_schema": {"type": "object", "properties": {"target": {"type": "string"}}, "required": ["target"]}},
+    {"name": "system_info", "description": "CPU, RAM, Festplatte, Akku, Benutzerordner.", "input_schema": {"type": "object", "properties": {}}},
+]
 
 Emit = Callable[[dict], Awaitable[None]]
 Confirm = Callable[[str, str], Awaitable[bool]]
@@ -50,8 +84,6 @@ TOOLS: list[dict] = [
      "input_schema": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}},
     {"name": "mail_draft", "description": "Öffnet einen Mail-ENTWURF im Standard-Mailprogramm. Sendet nie selbst.",
      "input_schema": {"type": "object", "properties": {"to": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}}, "required": ["to", "subject", "body"]}},
-    {"name": "desktop_screenshot", "description": "Screenshot des ganzen Bildschirms, um zu sehen, was gerade am PC offen ist.",
-     "input_schema": {"type": "object", "properties": {}}},
     {"name": "ask_user", "description": "Fragt den Nutzer per Ja/Nein-Dialog. Pflicht vor allem, was nicht rückgängig zu machen ist (Formular absenden, posten, löschen, kaufen).",
      "input_schema": {"type": "object", "properties": {"question": {"type": "string"}}, "required": ["question"]}},
     {"name": "remember", "description": "Merkt sich dauerhaft eine Info über den Nutzer oder seine Projekte.",
@@ -72,6 +104,15 @@ SUMMARY = {
     "read_file": lambda a: f"Lese {a.get('path')}",
     "mail_draft": lambda a: f"Mail-Entwurf an {a.get('to')}",
     "web_search": lambda a: f"Websuche: {a.get('query')}",
+    "computer_screenshot": lambda a: "Schaue auf den Bildschirm",
+    "mouse_click": lambda a: f"Klicke bei {int(a.get('x', 0))},{int(a.get('y', 0))}",
+    "keyboard_type": lambda a: f"Tippe „{str(a.get('text'))[:40]}“",
+    "keyboard_keys": lambda a: "Taste " + "+".join(a.get("keys", [])),
+    "search_files": lambda a: f"Suche Dateien: {a.get('pattern')}",
+    "move_path": lambda a: f"Verschiebe {a.get('src')}",
+    "copy_path": lambda a: f"Kopiere {a.get('src')}",
+    "trash_path": lambda a: f"Papierkorb: {a.get('path')}",
+    "kill_process": lambda a: f"Beende {a.get('target')}",
 }
 
 STATIC_PROMPT = """Du bist JARVIS, der persönliche KI-Assistent von {user}. Du läufst lokal auf seinem PC ({os}) und steuerst Browser, Dateien und Programme über deine Werkzeuge.
@@ -85,7 +126,8 @@ Arbeitsweise:
 - Browser: erst browser_open, dann mit den Element-IDs klicken/tippen. Nach Seitenwechseln neu lesen. Screenshots nur wenn nötig.
 - Läden finden: maps_find_places. Nimm NUR echte Daten aus den Ergebnissen – erfinde nie Bewertungen, Öffnungszeiten, Preise oder Zitate. Fehlt etwas, schreib einen klar markierten Platzhalter.
 - Websites: eine einzige HTML-Datei mit eingebettetem CSS/JS, responsiv, modern und hochwertig (gute Typografie, Google Fonts erlaubt, ruhige Farbpalette passend zur Branche, Hero, Angebot, Öffnungszeiten/Kontakt, Karte per Google-Maps-Link). Keine fremden Logos oder Fotos ohne Erlaubnis – nutze CSS-Gradients, SVG-Formen oder neutrale Platzhalter. Speichern mit save_website.
-- Dateien: dein Arbeitsordner ist {ws}. Relative Pfade landen dort.
+- Dateien: du darfst auf den ganzen PC zugreifen (absolute Pfade, ~ = Benutzerordner {home}). Dein Arbeitsordner ist {ws}; relative Pfade landen dort.
+- PC-Steuerung: Für Programme ohne eigenes Werkzeug steuerst du Maus und Tastatur wie ein Mensch – erst computer_screenshot, dann klicken/tippen, dann wieder Screenshot zur Kontrolle. Lieber Tastenkürzel und open_target als viele Klicks. Websites lieber über die browser_-Werkzeuge.
 - Shell-Befehle nur wenn sinnvoll; der Nutzer bestätigt sie.
 
 Grenzen (immer):
@@ -97,7 +139,7 @@ Grenzen (immer):
 
 
 def _system_blocks() -> list[dict]:
-    static = STATIC_PROMPT.format(user=config.USER_NAME, os=config.OS_NAME, ws=config.WORKSPACE)
+    static = STATIC_PROMPT.format(user=config.USER_NAME, os=config.OS_NAME, ws=config.WORKSPACE, home=Path.home())
     dynamic = (f"Jetzt: {time.strftime('%A, %d.%m.%Y %H:%M')}\n"
                f"Was du dir über {config.USER_NAME} gemerkt hast:\n{pc.memory_snapshot()}")
     return [
@@ -107,7 +149,7 @@ def _system_blocks() -> list[dict]:
 
 
 def _all_tools() -> list[dict]:
-    tools = list(TOOLS)
+    tools = list(TOOLS) + (COMPUTER_TOOLS if config.COMPUTER_CONTROL else [])
     if config.WEB_SEARCH:
         tools.append({"type": "web_search_20250305", "name": "web_search", "max_uses": 5})
     return tools
@@ -188,12 +230,24 @@ class Agent:
             if name == "write_file" and not pc.in_workspace(args.get("path", "")):
                 if config.CONFIRM_DANGEROUS and not await self.confirm("Datei außerhalb des Workspace schreiben?", args.get("path", "")):
                     return self._res(tid, "Der Nutzer hat das Schreiben abgelehnt.")
+            if name in ("trash_path", "kill_process") and config.CONFIRM_DANGEROUS:
+                what = args.get("path") or args.get("target", "")
+                if not await self.confirm("In den Papierkorb verschieben?" if name == "trash_path" else "Programm beenden?", what):
+                    return self._res(tid, "Der Nutzer hat abgelehnt.")
+            if name == "move_path" and not (pc.in_workspace(args.get("src", "")) and pc.in_workspace(args.get("dst", ""))):
+                if config.CONFIRM_DANGEROUS and not await self.confirm("Verschieben?", f"{args.get('src')}\n→ {args.get('dst')}"):
+                    return self._res(tid, "Der Nutzer hat abgelehnt.")
             if name == "ask_user":
                 ok = await self.confirm("Jarvis fragt", args.get("question", ""))
                 return self._res(tid, "Nutzer sagt: JA" if ok else "Nutzer sagt: NEIN")
 
-            if name in ("browser_screenshot", "desktop_screenshot"):
-                b64 = await (browser.screenshot() if name == "browser_screenshot" else pc.desktop_screenshot())
+            if name == "computer_screenshot":
+                b64, info = await computer.screenshot()
+                return {"type": "tool_result", "tool_use_id": tid, "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}},
+                    {"type": "text", "text": info}]}
+            if name == "browser_screenshot":
+                b64 = await browser.screenshot()
                 return {"type": "tool_result", "tool_use_id": tid, "content": [
                     {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b64}}]}
 
@@ -215,6 +269,21 @@ class Agent:
                 "mail_draft": lambda: pc.mail_draft(args["to"], args["subject"], args["body"]),
                 "remember": lambda: pc.remember(args["text"]),
                 "forget": lambda: pc.forget(args["search"]),
+                "mouse_click": lambda: computer.mouse_click(args["x"], args["y"], args.get("button", "left"), int(args.get("clicks", 1))),
+                "mouse_move": lambda: computer.mouse_move(args["x"], args["y"]),
+                "mouse_drag": lambda: computer.mouse_drag(args["x1"], args["y1"], args["x2"], args["y2"]),
+                "mouse_scroll": lambda: computer.mouse_scroll(int(args["amount"]), args.get("x"), args.get("y")),
+                "keyboard_type": lambda: computer.keyboard_type(args["text"], bool(args.get("enter"))),
+                "keyboard_keys": lambda: computer.keyboard_keys(list(args["keys"])),
+                "clipboard_get": lambda: computer.clipboard_get(),
+                "clipboard_set": lambda: computer.clipboard_set(args["text"]),
+                "search_files": lambda: computer.search_files(args["pattern"], args.get("root", "~"), int(args.get("max_results", 50)), args.get("contains")),
+                "move_path": lambda: computer.move_path(args["src"], args["dst"]),
+                "copy_path": lambda: computer.copy_path(args["src"], args["dst"]),
+                "trash_path": lambda: computer.trash_path(args["path"]),
+                "list_processes": lambda: computer.list_processes(args.get("filter", "")),
+                "kill_process": lambda: computer.kill_process(str(args["target"])),
+                "system_info": lambda: computer.system_info(),
             }.get(name)
             if fn is None:
                 return self._res(tid, f"Unbekanntes Werkzeug: {name}", True)

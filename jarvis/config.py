@@ -29,6 +29,7 @@ USER_NAME = os.getenv("JARVIS_USER_NAME", "Sir").strip()
 PORT = int(os.getenv("JARVIS_PORT", "8765"))
 CONFIRM_DANGEROUS = _bool("JARVIS_CONFIRM_DANGEROUS", True)
 WEB_SEARCH = _bool("JARVIS_WEB_SEARCH", True)
+COMPUTER_CONTROL = _bool("JARVIS_COMPUTER_CONTROL", True)
 
 OS_NAME = {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").exists() else "dev"

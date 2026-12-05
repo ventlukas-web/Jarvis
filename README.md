@@ -10,7 +10,7 @@ Dein persönlicher KI-Assistent für Windows und macOS – mit Sprachsteuerung, 
 | **Browser** | Seiten öffnen, klicken, Formulare ausfüllen, recherchieren, Websuche |
 | **Google Maps** | „Jarvis, such Cafés in Graz ohne Website“ → Name, Bewertung, Adresse, Telefon |
 | **Websites** | „Bau eine Landingpage für die Rösterei“ → fertige HTML-Seite + Vorschau |
-| **PC** | Apps öffnen, Dateien lesen/schreiben, Shell-Befehle, Bildschirm ansehen |
+| **PC – Vollzugriff** | Maus & Tastatur steuern wie ein Mensch, Bildschirm sehen, jedes Programm bedienen, Dateien auf dem ganzen PC suchen/lesen/schreiben/verschieben, Papierkorb, Programme beenden, Zwischenablage, Shell-Befehle, Systeminfo |
 | **Mails** | Entwürfe im Mailprogramm öffnen – senden tust du selbst |
 | **Gedächtnis** | „Merk dir, dass …“ – bleibt über Neustarts erhalten |
 
@@ -28,6 +28,12 @@ cd Jarvis
 
 Beim ersten Start öffnet sich die Oberfläche unter `http://localhost:8765`. Mikrofon erlauben – fertig.
 
+## Vollzugriff einrichten
+
+- **Windows:** nichts zu tun.
+- **macOS:** Beim ersten Mal fragt macOS nach Rechten. Erlaube unter *Systemeinstellungen → Datenschutz & Sicherheit* für **Terminal** (bzw. die App, aus der du startest): **Bedienungshilfen** (Maus/Tastatur) und **Bildschirmaufnahme** (Screenshots). Danach Jarvis neu starten.
+- **Notbremse:** Maus schnell in eine Bildschirmecke ziehen → die laufende Maus-/Tastaturaktion bricht sofort ab. Oder „Jarvis, stopp“ / Esc / ■.
+
 ## Auto-Update
 
 `start.bat` / `start.command` machen bei jedem Start `git pull`. Neue Versionen kommen also automatisch, solange du per `git clone` installiert hast.
@@ -41,12 +47,13 @@ Beim ersten Start öffnet sich die Oberfläche unter `http://localhost:8765`. Mi
 | `JARVIS_USER_NAME` | wie Jarvis dich nennt |
 | `JARVIS_CONFIRM_DANGEROUS` | `true` = Nachfrage vor Shell-Befehlen und Schreiben außerhalb des Workspace |
 | `JARVIS_WEB_SEARCH` | Websuche über die Claude API an/aus |
+| `JARVIS_COMPUTER_CONTROL` | `true` = Vollzugriff auf Maus, Tastatur, Bildschirm, Dateien, Prozesse |
 
 Stimme, Tempo und Wake-Word stellst du im Zahnrad oben rechts ein.
 
 ## Sicherheit
 
-- Shell-Befehle und Dateien außerhalb von `workspace/` nur nach deinem **Ja**.
+- Shell-Befehle, Schreiben/Verschieben außerhalb von `workspace/`, Papierkorb und Programme beenden nur nach deinem **Ja**. Gelöscht wird nie endgültig, nur in den Papierkorb.
 - Mails nur als **Entwurf**. Achtung: Unverlangte Werbe-Mails an Firmen sind in Österreich (TKG) und Deutschland (UWG) ohne vorherige Zustimmung verboten.
 - Keine Passwörter, Zahlungen oder Käufe. Logins machst du selbst im Jarvis-Browserfenster – das Profil bleibt gespeichert.
 - Die Oberfläche ist nur von deinem eigenen PC erreichbar (127.0.0.1).

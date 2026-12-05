@@ -114,28 +114,6 @@ async def mail_draft(to: str, subject: str, body: str) -> str:
     return "Mail-Entwurf geöffnet. Der Nutzer prüft und sendet ihn selbst."
 
 
-async def desktop_screenshot() -> str:
-    import mss
-    import mss.tools
-
-    def _shot():
-        with mss.mss() as s:
-            mon = s.monitors[1]
-            img = s.grab(mon)
-            try:  # auf max. 1600px Breite verkleinern (spart Tokens, bleibt unter dem API-Limit)
-                from io import BytesIO
-                from PIL import Image
-                im = Image.frombytes("RGB", img.size, img.rgb)
-                im.thumbnail((1600, 1600))
-                buf = BytesIO()
-                im.save(buf, format="PNG", optimize=True)
-                return buf.getvalue()
-            except ImportError:
-                return mss.tools.to_png(img.rgb, img.size)
-    png = await asyncio.to_thread(_shot)
-    return base64.b64encode(png).decode()
-
-
 def _slug(name: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss"))
     return s.strip("-") or f"seite-{int(time.time())}"
