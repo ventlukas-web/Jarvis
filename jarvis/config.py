@@ -41,6 +41,9 @@ OLLAMA_TOOLS = _bool("OLLAMA_TOOLS", True)
 # App-Fenster schließen = Jarvis beendet sich
 EXIT_ON_CLOSE = _bool("JARVIS_EXIT_ON_CLOSE", True)
 
+# Beim Start automatisch die neueste Version von GitHub holen
+AUTO_UPDATE = _bool("JARVIS_AUTO_UPDATE", True)
+
 HAS_CLAUDE_KEY = API_KEY.startswith("sk-ant-") and "..." not in API_KEY
 
 # In der App gewählte Einstellungen (KI, Modell) – überschreiben die .env

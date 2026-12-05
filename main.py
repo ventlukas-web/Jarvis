@@ -56,12 +56,29 @@ def already_running() -> bool:
         return s.connect_ex(("127.0.0.1", config.PORT)) == 0
 
 
+def auto_update():
+    """Holt neue Versionen von GitHub. Nach einem Update startet sich Jarvis mit dem neuen Code neu."""
+    if not config.AUTO_UPDATE or "--no-update" in sys.argv:
+        return
+    from jarvis.updater import check_and_update
+    res = check_and_update()
+    if not res["updated"]:
+        return
+    if res["requirements_changed"]:
+        print("  Installiere neue Pakete …")
+        subprocess.call([sys.executable, "-m", "pip", "install", "-r", str(config.ROOT / "requirements.txt"),
+                         "-q", "--disable-pip-version-check"])
+    print("  Starte neu mit der neuen Version …\n")
+    sys.exit(subprocess.call([sys.executable, str(config.ROOT / "main.py"), "--no-update", *sys.argv[1:]]))
+
+
 if __name__ == "__main__":
     if already_running():
         print("  Jarvis läuft schon – öffne das Fenster.")
         open_window()
         sys.exit(0)
 
+    auto_update()
     import uvicorn
 
     print(f"\n  J.A.R.V.I.S. v{config.VERSION}  –  {URL}")

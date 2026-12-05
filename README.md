@@ -40,7 +40,7 @@ Im Zahnrad oben rechts wählst du **KI: Lokal (Ollama)** oder **Claude API** und
 
 ## Auto-Update
 
-`start.bat` / `start.command` machen bei jedem Start `git pull`. Neue Versionen kommen also automatisch, solange du per `git clone` installiert hast.
+Jarvis prüft bei jedem Start, ob es auf GitHub eine neue Version gibt, und installiert sie selbst – egal ob per ZIP oder `git clone` installiert. Deine `.env`, dein Gedächtnis (`data/`) und `workspace/` bleiben dabei unangetastet. Abschalten: `JARVIS_AUTO_UPDATE=false` in der `.env`.
 
 ## Einstellungen (`.env`)
 

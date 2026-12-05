@@ -2,6 +2,11 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 
+rem Wartendes Update fuer diese Datei uebernehmen und neu starten
+if exist start.bat.new (
+  move /y start.bat.new start.bat >nul & start "" "%~dp0start.bat" & exit /b
+)
+
 if not exist .venv\Scripts\python.exe call install.bat
 
 rem Auto-Update vom GitHub-Repo (nur wenn per git clone installiert)
