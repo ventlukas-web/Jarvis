@@ -42,13 +42,13 @@ try {
     const g = c.getContext('2d');
     const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.3, 'rgba(160,225,255,.8)');
+    grad.addColorStop(0.3, 'rgba(205,160,255,.85)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
   })();
   const mat = new THREE.PointsMaterial({
-    size: 0.045, map: sprite, color: 0x7fd8ff, transparent: true,
+    size: 0.045, map: sprite, color: 0xb57bff, transparent: true,
     depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8,
   });
   const points = new THREE.Points(geo, mat);
@@ -64,7 +64,7 @@ try {
   resize();
 
   let spread = 1, glow = 0.6, t = 0, last = performance.now();
-  const warm = new THREE.Color(0xffb35c), cool = new THREE.Color(0x7fd8ff);
+  const warm = new THREE.Color(0xff6bd6), cool = new THREE.Color(0xb57bff);
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
     const s = current();
@@ -99,7 +99,7 @@ try {
     window.jarvisPulse *= 0.9;
     t += 0.016 * st.speed * 3;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = `rgba(127,216,255,${0.4 + st.glow * 0.5})`;
+    g.fillStyle = `rgba(181,123,255,${0.4 + st.glow * 0.5})`;
     for (const p of pts) {
       const rr = R * p.r * (st.spread + window.jarvisPulse * 0.1);
       const x = w / 2 + Math.cos(p.a + t * (0.5 + p.s)) * rr;

@@ -1,14 +1,16 @@
 :root {
-  --bg: #04070c;
-  --panel: rgba(10, 18, 28, 0.82);
-  --line: rgba(120, 200, 255, 0.14);
-  --text: #d8e9f5;
-  --muted: #6f8597;
-  --accent: #5fd0ff;
-  --warn: #ffb35c;
+  --bg: #07040e;
+  --panel: rgba(18, 10, 32, 0.72);
+  --line: rgba(190, 140, 255, 0.16);
+  --text: #ece4ff;
+  --muted: #8f80aa;
+  --accent: #b57bff;
+  --accent2: #ff6bd6;
+  --warn: #ff6bd6;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+html, body { margin: 0; height: 100%; color: var(--text);
+  background: radial-gradient(1200px 800px at 30% 45%, #1d0d3a 0%, #0c0618 45%, var(--bg) 100%);
   font: 15px/1.5 "Segoe UI", -apple-system, system-ui, sans-serif; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
 
@@ -71,3 +73,26 @@ header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; bord
 
 
 .brand .by { display: block; font-size: 9px; letter-spacing: .18em; color: var(--muted); font-weight: 400; text-transform: uppercase; margin-top: 2px; white-space: nowrap; }
+
+/* ---- Lila-Design ---- */
+.ring { stroke: url(#ringGrad); filter: drop-shadow(0 0 6px rgba(181, 123, 255, .55)); }
+body.working .ring { stroke: var(--accent2); }
+.brand { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand .by { -webkit-text-fill-color: var(--muted); }
+#panel { box-shadow: -20px 0 60px rgba(120, 60, 220, .12); backdrop-filter: blur(18px) saturate(140%); }
+.msg { border-radius: 14px; }
+.msg.user { background: linear-gradient(135deg, rgba(181, 123, 255, .28), rgba(255, 107, 214, .18)); border: 1px solid rgba(220, 170, 255, .18); }
+.msg.jarvis { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+#input { border-radius: 12px; background: rgba(255, 255, 255, .04); }
+#input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(181, 123, 255, .15); }
+#bar button { border-radius: 12px; transition: background .2s, border-color .2s; }
+#bar button:hover { border-color: var(--accent); background: rgba(181, 123, 255, .12); }
+#micBtn.on { background: linear-gradient(135deg, rgba(181, 123, 255, .35), rgba(255, 107, 214, .25)); border-color: var(--accent); box-shadow: 0 0 14px rgba(181, 123, 255, .45); }
+#status { font-weight: 600; }
+body.listening #status, body.speaking #status { color: var(--accent); text-shadow: 0 0 12px rgba(181, 123, 255, .7); }
+.card { background: linear-gradient(160deg, #170c2b, #0e0719); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.actions .primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #1a0830; }
+.card select { background: #1a0f2e; }
+.msg.tool::before { color: var(--accent2); }
+#log::-webkit-scrollbar { width: 8px; }
+#log::-webkit-scrollbar-thumb { background: rgba(181, 123, 255, .25); border-radius: 8px; }
