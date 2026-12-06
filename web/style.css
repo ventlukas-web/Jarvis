@@ -146,3 +146,19 @@ body.listening #status, body.speaking #status { color: var(--accent); text-shado
 #micBtn:hover, #stopBtn:hover { transform: translateY(-2px); }
 .brand { transition: text-shadow .3s; }
 .brand:hover { text-shadow: 0 0 18px rgba(181,123,255,.7); }
+
+/* ---- Anhänge ---- */
+#attachments { flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.achip { display: flex; align-items: center; gap: 8px; background: rgba(181,123,255,.12);
+  border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px; font-size: 12px; max-width: 160px; }
+.achip img { width: 30px; height: 30px; object-fit: cover; border-radius: 6px; }
+.achip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.achip button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; }
+.achip button:hover { color: var(--accent2); }
+.achip.up { opacity: .5; }
+#attachBtn { width: 42px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+#attachBtn:hover { border-color: var(--accent); background: rgba(181,123,255,.12); }
+#dropHint { position: absolute; inset: 0; display: none; place-items: center; z-index: 5;
+  background: rgba(20,10,36,.82); border: 2px dashed var(--accent); border-radius: 14px; margin: 8px;
+  color: var(--accent); font-size: 18px; letter-spacing: .1em; }
+#panel.dragging #dropHint { display: grid; }

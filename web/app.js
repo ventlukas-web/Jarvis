@@ -150,17 +150,61 @@
 
   document.querySelectorAll('.qa').forEach(b => b.onclick = () => userSays(b.dataset.p));
 
+  // ---- Anhänge: Datei/Foto hochladen ----
+  let pending = [];  // {path,name,is_image,url}
+  function renderAttach() {
+    const box = $('attachments');
+    box.innerHTML = '';
+    pending.forEach((a, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'achip' + (a.uploading ? ' up' : '');
+      if (a.is_image && a.url) { const im = document.createElement('img'); im.src = a.url; chip.appendChild(im); }
+      const s = document.createElement('span'); s.textContent = a.name; chip.appendChild(s);
+      if (!a.uploading) { const x = document.createElement('button'); x.textContent = '✕'; x.onclick = () => { pending.splice(i, 1); renderAttach(); }; chip.appendChild(x); }
+      box.appendChild(chip);
+    });
+    box.style.display = pending.length ? 'flex' : 'none';
+  }
+  async function uploadFiles(files) {
+    for (const f of files) {
+      const entry = { name: f.name, uploading: true, is_image: f.type.startsWith('image/'), url: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
+      pending.push(entry); renderAttach();
+      try {
+        const fd = new FormData(); fd.append('file', f);
+        const r = await fetch('/upload', { method: 'POST', body: fd });
+        const d = await r.json();
+        entry.path = d.path; entry.name = d.name; entry.is_image = d.is_image; entry.uploading = false;
+      } catch (e) { entry.name += ' (Fehler)'; entry.uploading = false; }
+      renderAttach();
+    }
+  }
+  $('attachBtn').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => { uploadFiles([...e.target.files]); e.target.value = ''; };
+  // Drag & Drop auf die Seitenleiste
+  const panel = document.getElementById('panel');
+  ['dragenter', 'dragover'].forEach(ev => panel.addEventListener(ev, e => { e.preventDefault(); panel.classList.add('dragging'); }));
+  ['dragleave', 'drop'].forEach(ev => panel.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === panel) panel.classList.remove('dragging'); }));
+  panel.addEventListener('drop', e => { if (e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files]); });
+  // Bild aus der Zwischenablage einfügen
+  addEventListener('paste', e => {
+    const imgs = [...(e.clipboardData?.items || [])].filter(it => it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
+    if (imgs.length) uploadFiles(imgs);
+  });
+
   function userSays(text) {
-    text = text.trim();
-    if (!text) return;
+    text = (text || '').trim();
+    const ready = pending.filter(a => !a.uploading && a.path);
+    if (!text && !ready.length) return;
+    const attachments = ready.map(a => ({ path: a.path, name: a.name, is_image: a.is_image }));
+    pending = []; renderAttach();
     // Arbeitet Jarvis noch? Dann nur anstellen (Blase kommt, wenn er startet).
     if (serverState !== 'idle') {
-      send({ type: 'user', text });
+      send({ type: 'user', text: text || '(Anhang)', attachments });
       return;
     }
     stopSpeaking();
-    add('user', text);
-    send({ type: 'user', text });
+    add('user', text + (attachments.length ? (text ? ' ' : '') + '📎 ' + attachments.map(a => a.name).join(', ') : ''));
+    send({ type: 'user', text: text || 'Schau dir den Anhang an.', attachments });
   }
 
   $('bar').addEventListener('submit', e => { e.preventDefault(); userSays(input.value); input.value = ''; });

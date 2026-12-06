@@ -49,11 +49,15 @@
       <button class="qa" data-p="Erstelle mir ein neues Projekt. Frag mich kurz, ob App, Website oder Minecraft-Mod, und leg es dann an.">🛠️ Projekt/Mod</button>
     </div>
     <div id="queue" style="display:none"></div>
+    <div id="attachments" style="display:none"></div>
     <form id="bar">
+      <button type="button" id="attachBtn" title="Datei oder Foto anhängen">📎</button>
       <button type="button" id="micBtn" title="Mikrofon an/aus">🎙</button>
       <input id="input" autocomplete="off" placeholder="Schreib Jarvis etwas … oder sag „Jarvis“">
       <button type="button" id="stopBtn" title="Stopp">■</button>
+      <input type="file" id="fileInput" multiple hidden accept="image/*,.txt,.md,.pdf,.json,.csv,.py,.js,.html,.java,.log">
     </form>
+    <div id="dropHint">Hier ablegen</div>
   </aside>
 
   <div id="modal" hidden>

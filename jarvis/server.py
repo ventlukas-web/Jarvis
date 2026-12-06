@@ -5,9 +5,14 @@ import json
 import os
 import uuid
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+import base64
+import re as _re
+
+from fastapi import FastAPI, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+
+IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
 from . import config
 from .agent import Agent
@@ -23,6 +28,23 @@ _connections = 0
 @app.get("/")
 async def index():
     return FileResponse(config.WEB_DIR / "index.html")
+
+
+@app.post("/upload")
+async def upload(file: UploadFile):
+    from pathlib import Path
+    updir = config.WORKSPACE / "uploads"
+    updir.mkdir(parents=True, exist_ok=True)
+    safe = _re.sub(r"[^\w.\- ]", "_", (file.filename or "datei"))[:120] or "datei"
+    dest = updir / safe
+    i = 1
+    while dest.exists():
+        dest = updir / f"{Path(safe).stem}-{i}{Path(safe).suffix}"
+        i += 1
+    data = await file.read()
+    dest.write_bytes(data)
+    return JSONResponse({"path": str(dest), "name": dest.name,
+                         "is_image": dest.suffix.lower() in IMG_EXT, "size": len(data)})
 
 
 @app.on_event("shutdown")
@@ -96,18 +118,21 @@ async def ws_endpoint(ws: WebSocket):
 
     agent = make_agent()
     task: asyncio.Task | None = None
-    queue: list[str] = []  # Nachrichten, die während der Arbeit geschrieben wurden
+    queue: list[dict] = []  # Nachrichten (+Anhänge), die während der Arbeit geschrieben wurden
+
+    def qtexts():
+        return [q["text"] for q in queue]
 
     def run_next():
         nonlocal task
         if queue:
             nxt = queue.pop(0)
-            asyncio.create_task(emit({"type": "dequeued", "text": nxt, "items": list(queue)}))
+            asyncio.create_task(emit({"type": "dequeued", "text": nxt["text"], "items": qtexts()}))
             task = asyncio.create_task(handle_then_next(nxt))
 
-    async def handle_then_next(text: str):
+    async def handle_then_next(item: dict):
         try:
-            await agent.handle(text)
+            await agent.handle(item["text"], item.get("attachments"))
         finally:
             run_next()
 
@@ -150,11 +175,12 @@ async def ws_endpoint(ws: WebSocket):
                 if provider == "claude" and not config.HAS_CLAUDE_KEY:
                     await emit({"type": "error", "text": "Kein Claude API-Key in .env – oder stell im Zahnrad auf die lokale KI (Ollama) um."})
                     continue
+                item = {"text": text, "attachments": msg.get("attachments") or []}
                 if task and not task.done():
-                    queue.append(text)  # läuft noch → anstellen, Jarvis beantwortet es danach
-                    await emit({"type": "queued", "text": text, "items": list(queue)})
+                    queue.append(item)  # läuft noch → anstellen, Jarvis beantwortet es danach
+                    await emit({"type": "queued", "text": text, "items": qtexts()})
                     continue
-                task = asyncio.create_task(handle_then_next(text))
+                task = asyncio.create_task(handle_then_next(item))
             elif kind == "confirm_reply":
                 fut = pending.get(msg.get("id"))
                 if fut and not fut.done():
@@ -171,7 +197,7 @@ async def ws_endpoint(ws: WebSocket):
                 i = msg.get("index")
                 if isinstance(i, int) and 0 <= i < len(queue):
                     queue.pop(i)
-                await emit({"type": "queue", "items": list(queue)})
+                await emit({"type": "queue", "items": qtexts()})
             elif kind == "reset":
                 queue.clear()
                 if task and not task.done():

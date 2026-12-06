@@ -11,6 +11,36 @@ from anthropic import AsyncAnthropic
 
 from . import config
 from .tools import computer, pc
+
+_MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+          ".gif": "image/gif", ".webp": "image/webp"}
+
+
+def _build_user_content(text: str, attachments: list | None):
+    """Baut den Nutzer-Inhalt: Text + Bilder (als Bild) + Hinweise auf andere Dateien."""
+    atts = attachments or []
+    if not atts:
+        return text
+    import base64
+    from pathlib import Path
+    blocks, notes = [], []
+    for a in atts:
+        path = a.get("path", "")
+        p = Path(path)
+        ext = p.suffix.lower()
+        if a.get("is_image") and ext in _MEDIA and p.exists():
+            try:
+                b64 = base64.b64encode(p.read_bytes()).decode()
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": _MEDIA[ext], "data": b64}})
+                continue
+            except Exception:
+                pass
+        notes.append(f"- {a.get('name', p.name)} (Pfad: {path})")
+    head = text
+    if notes:
+        head += ("\n\nAngehängte Dateien (mit read_file öffnen):\n" + "\n".join(notes))
+    blocks.insert(0, {"type": "text", "text": head})
+    return blocks
 from .tools.browser import browser
 
 COMPUTER_TOOLS: list[dict] = [
@@ -176,8 +206,8 @@ class Agent:
         self.history = []
 
     # ------------------------------------------------------------ Hauptschleife
-    async def handle(self, user_text: str):
-        self.history.append({"role": "user", "content": user_text})
+    async def handle(self, user_text: str, attachments: list | None = None):
+        self.history.append({"role": "user", "content": _build_user_content(user_text, attachments)})
         self._trim()
         await self.emit({"type": "status", "state": "thinking"})
         final_text = ""

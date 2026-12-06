@@ -51,6 +51,31 @@ ACTION_WORDS = re.compile(
     re.I)
 
 
+def _ollama_user_msg(text: str, attachments: list | None) -> dict:
+    """Ollama-Nutzernachricht: Bilder ins images-Feld (für multimodale Modelle), Dateien als Pfad."""
+    atts = attachments or []
+    if not atts:
+        return {"role": "user", "content": text}
+    import base64
+    from pathlib import Path
+    images, notes = [], []
+    for a in atts:
+        p = Path(a.get("path", ""))
+        if a.get("is_image") and p.exists():
+            try:
+                images.append(base64.b64encode(p.read_bytes()).decode())
+                continue
+            except Exception:
+                pass
+        notes.append(f"- {a.get('name', p.name)} (Pfad: {a.get('path','')})")
+    if notes:
+        text += "\n\nAngehängte Dateien (mit read_file öffnen):\n" + "\n".join(notes)
+    msg = {"role": "user", "content": text}
+    if images:
+        msg["images"] = images
+    return msg
+
+
 def _to_ollama_tool(t: dict) -> dict:
     return {"type": "function", "function": {
         "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
@@ -136,8 +161,8 @@ class OllamaAgent(Agent):
         """Werkzeuge nur mitschicken, wenn die Anfrage nach einer Aktion klingt – spart viel Rechenzeit."""
         return bool(ACTION_WORDS.search(text))
 
-    async def handle(self, user_text: str):
-        self.history.append({"role": "user", "content": user_text})
+    async def handle(self, user_text: str, attachments: list | None = None):
+        self.history.append(_ollama_user_msg(user_text, attachments))
         self._trim(30)
         await self.emit({"type": "status", "state": "thinking"})
         final_text, streamed = "", False
