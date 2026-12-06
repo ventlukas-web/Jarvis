@@ -120,15 +120,53 @@ def _slug(name: str) -> str:
     return s.strip("-") or f"seite-{int(time.time())}"
 
 
+def _visible_dir() -> Path:
+    """Sichtbarer Ordner im Finder/Explorer: ~/Dokumente/Jarvis."""
+    d = Path.home() / "Documents" / "Jarvis"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+    except Exception:
+        config.SITES_DIR.mkdir(parents=True, exist_ok=True)
+        return config.SITES_DIR
+
+
+async def reveal_in_finder(path: str) -> str:
+    """Öffnet den Finder/Explorer und markiert die Datei."""
+    p = _expand(path)
+    try:
+        if config.OS_NAME == "macos":
+            subprocess.Popen(["open", "-R", str(p)])
+        elif config.OS_NAME == "windows":
+            subprocess.Popen(["explorer", "/select,", str(p)])
+        else:
+            subprocess.Popen(["xdg-open", str(p.parent)])
+        return f"Im Finder geöffnet: {p}"
+    except Exception as e:
+        return f"Konnte den Finder nicht öffnen: {e}"
+
+
 async def save_website(name: str, html: str, open_preview: bool = True) -> str:
-    folder = config.SITES_DIR / _slug(name)
-    folder.mkdir(parents=True, exist_ok=True)
-    f = folder / "index.html"
-    f.write_text(html, encoding="utf-8")
+    folder = _visible_dir() / _slug(name)
+    note = ""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / "index.html"
+        f.write_text(html, encoding="utf-8")
+    except PermissionError:
+        # Finder-Ordner gesperrt (Terminal braucht Festplattenvollzugriff) → sicherer Ordner
+        folder = config.SITES_DIR / _slug(name)
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / "index.html"
+        f.write_text(html, encoding="utf-8")
+        note = ("\nHinweis: In den Dokumente-Ordner durfte ich nicht schreiben. Gib Terminal in "
+                "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff die Erlaubnis, "
+                "dann landet es direkt in Dokumente/Jarvis.")
     if open_preview:
         from .browser import browser
         await browser.open(f.as_uri())
-    return f"Website gespeichert: {f}\nVorschau: {f.as_uri()}"
+        await reveal_in_finder(str(f))
+    return f"Website gespeichert: {f}{note}"
 
 
 # ---------- Programmieren: Projekte anlegen ----------
