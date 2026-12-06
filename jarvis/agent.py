@@ -233,18 +233,18 @@ class Agent:
         await self.emit({"type": "tool", "text": SUMMARY.get(name, lambda a: name)(args)})
         try:
             # Bestätigungen
-            if name == "run_command" and config.CONFIRM_DANGEROUS:
+            if name == "run_command" and config.confirm_dangerous():
                 if not await self.confirm("Befehl ausführen?", args.get("command", "")):
                     return self._res(tid, "Der Nutzer hat den Befehl abgelehnt.")
             if name == "write_file" and not pc.in_workspace(args.get("path", "")):
-                if config.CONFIRM_DANGEROUS and not await self.confirm("Datei außerhalb des Workspace schreiben?", args.get("path", "")):
+                if config.confirm_dangerous() and not await self.confirm("Datei außerhalb des Workspace schreiben?", args.get("path", "")):
                     return self._res(tid, "Der Nutzer hat das Schreiben abgelehnt.")
-            if name in ("trash_path", "kill_process") and config.CONFIRM_DANGEROUS:
+            if name in ("trash_path", "kill_process") and config.confirm_dangerous():
                 what = args.get("path") or args.get("target", "")
                 if not await self.confirm("In den Papierkorb verschieben?" if name == "trash_path" else "Programm beenden?", what):
                     return self._res(tid, "Der Nutzer hat abgelehnt.")
             if name == "move_path" and not (pc.in_workspace(args.get("src", "")) and pc.in_workspace(args.get("dst", ""))):
-                if config.CONFIRM_DANGEROUS and not await self.confirm("Verschieben?", f"{args.get('src')}\n→ {args.get('dst')}"):
+                if config.confirm_dangerous() and not await self.confirm("Verschieben?", f"{args.get('src')}\n→ {args.get('dst')}"):
                     return self._res(tid, "Der Nutzer hat abgelehnt.")
             if name == "ask_user":
                 ok = await self.confirm("Jarvis fragt", args.get("question", ""))

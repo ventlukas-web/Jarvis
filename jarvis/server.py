@@ -119,6 +119,7 @@ async def ws_endpoint(ws: WebSocket):
             "provider": provider, "model": ollama_model if provider == "ollama" else config.MODEL,
             "claude_model": config.MODEL, "ollama_models": models,
             "has_key": config.HAS_CLAUDE_KEY, "ollama_running": bool(models),
+            "confirm": config.confirm_dangerous(),
         })
 
     await hello()
@@ -177,6 +178,8 @@ async def ws_endpoint(ws: WebSocket):
                 agent.reset()
                 await emit({"type": "queue", "items": []})
                 await emit({"type": "status", "state": "idle"})
+            elif kind == "set_confirm":
+                config.save_settings(confirm=bool(msg.get("confirm", True)))
             elif kind == "set_provider":
                 queue.clear()
                 if task and not task.done():

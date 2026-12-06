@@ -335,6 +335,7 @@
 
   $('settingsBtn').onclick = () => {
     $('rateIn').value = settings.rate; $('speakIn').checked = settings.speak; $('wakeIn').checked = settings.wake;
+    $('confirmIn').checked = info.confirm !== false;
     $('settings').hidden = false;
   };
   $('closeSettings').onclick = () => {
@@ -342,6 +343,8 @@
     settings.speak = $('speakIn').checked; settings.wake = $('wakeIn').checked;
     for (const k of ['voice', 'rate', 'speak', 'wake']) store.set(k, settings[k]);
     $('settings').hidden = true; setState(serverState);
+    const confirm = $('confirmIn').checked;
+    if (confirm !== (info.confirm !== false)) { info.confirm = confirm; send({ type: 'set_confirm', confirm }); }
     const p = $('providerSel').value, mdl = $('modelSel').value;
     if (p !== info.provider || (p === 'ollama' && mdl && mdl !== info.model)) {
       switching = true;

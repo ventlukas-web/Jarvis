@@ -28,6 +28,12 @@ MODEL = os.getenv("JARVIS_MODEL", "claude-sonnet-5-5").strip()
 USER_NAME = os.getenv("JARVIS_USER_NAME", "Sir").strip()
 PORT = int(os.getenv("JARVIS_PORT", "8765"))
 CONFIRM_DANGEROUS = _bool("JARVIS_CONFIRM_DANGEROUS", True)
+
+
+def confirm_dangerous() -> bool:
+    """Nachfragen vor riskanten Aktionen – in der App im Zahnrad umschaltbar."""
+    s = load_settings()
+    return bool(s.get("confirm", CONFIRM_DANGEROUS)) if "confirm" in s else CONFIRM_DANGEROUS
 WEB_SEARCH = _bool("JARVIS_WEB_SEARCH", True)
 COMPUTER_CONTROL = _bool("JARVIS_COMPUTER_CONTROL", True)
 
