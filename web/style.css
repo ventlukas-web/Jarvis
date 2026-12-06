@@ -96,3 +96,13 @@ body.listening #status, body.speaking #status { color: var(--accent); text-shado
 .msg.tool::before { color: var(--accent2); }
 #log::-webkit-scrollbar { width: 8px; }
 #log::-webkit-scrollbar-thumb { background: rgba(181, 123, 255, .25); border-radius: 8px; }
+
+/* ---- Warteschlange ---- */
+#queue { flex-direction: column; gap: 6px; padding: 8px 12px 0; }
+.qchip { display: flex; align-items: center; gap: 8px; align-self: flex-end; max-width: 92%;
+  background: rgba(181, 123, 255, .12); border: 1px dashed rgba(220, 170, 255, .35);
+  border-radius: 12px; padding: 6px 10px; font-size: 13px; color: var(--muted); }
+.qchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qchip::before { content: "wartet"; font-size: 9px; letter-spacing: .15em; text-transform: uppercase; color: var(--accent); margin-right: 2px; }
+.qchip button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
+.qchip button:hover { color: var(--accent2); }

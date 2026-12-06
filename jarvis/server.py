@@ -95,6 +95,21 @@ async def ws_endpoint(ws: WebSocket):
 
     agent = make_agent()
     task: asyncio.Task | None = None
+    queue: list[str] = []  # Nachrichten, die während der Arbeit geschrieben wurden
+
+    def run_next():
+        nonlocal task
+        if queue:
+            nxt = queue.pop(0)
+            asyncio.create_task(emit({"type": "dequeued", "text": nxt, "items": list(queue)}))
+            task = asyncio.create_task(handle_then_next(nxt))
+
+    async def handle_then_next(text: str):
+        try:
+            await agent.handle(text)
+        finally:
+            run_next()
+
     if provider == "ollama" and models:
         asyncio.create_task(warm_up(ollama_model))
 
@@ -120,25 +135,36 @@ async def ws_endpoint(ws: WebSocket):
                     await emit({"type": "error", "text": "Kein Claude API-Key in .env – oder stell im Zahnrad auf die lokale KI (Ollama) um."})
                     continue
                 if task and not task.done():
-                    await emit({"type": "error", "text": "Ich arbeite noch – sag „Stopp“ oder warte kurz."})
+                    queue.append(text)  # läuft noch → anstellen, Jarvis beantwortet es danach
+                    await emit({"type": "queued", "text": text, "items": list(queue)})
                     continue
-                task = asyncio.create_task(agent.handle(text))
+                task = asyncio.create_task(handle_then_next(text))
             elif kind == "confirm_reply":
                 fut = pending.get(msg.get("id"))
                 if fut and not fut.done():
                     fut.set_result(bool(msg.get("ok")))
             elif kind == "stop":
+                queue.clear()
+                await emit({"type": "queue", "items": []})
                 if task and not task.done():
                     task.cancel()
                 for fut in pending.values():
                     if not fut.done():
                         fut.set_result(False)
+            elif kind == "unqueue":
+                i = msg.get("index")
+                if isinstance(i, int) and 0 <= i < len(queue):
+                    queue.pop(i)
+                await emit({"type": "queue", "items": list(queue)})
             elif kind == "reset":
+                queue.clear()
                 if task and not task.done():
                     task.cancel()
                 agent.reset()
+                await emit({"type": "queue", "items": []})
                 await emit({"type": "status", "state": "idle"})
             elif kind == "set_provider":
+                queue.clear()
                 if task and not task.done():
                     task.cancel()
                 new_p = msg.get("provider", provider)

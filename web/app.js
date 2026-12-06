@@ -88,12 +88,38 @@
         break;
       case 'error': add('error', m.text); break;
       case 'confirm': showConfirm(m); break;
+      case 'queued': renderQueue(m.items); break;
+      case 'queue': renderQueue(m.items); break;
+      case 'dequeued': add('user', m.text); renderQueue(m.items); break;
     }
+  }
+
+  // Warteschlange: während Jarvis arbeitet geschriebene Nachrichten
+  function renderQueue(items) {
+    const box = $('queue');
+    box.innerHTML = '';
+    (items || []).forEach((t, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'qchip';
+      const span = document.createElement('span');
+      span.textContent = t;
+      const x = document.createElement('button');
+      x.textContent = '✕'; x.title = 'Aus der Warteschlange entfernen';
+      x.onclick = () => send({ type: 'unqueue', index: i });
+      chip.append(span, x);
+      box.appendChild(chip);
+    });
+    box.style.display = (items && items.length) ? 'flex' : 'none';
   }
 
   function userSays(text) {
     text = text.trim();
     if (!text) return;
+    // Arbeitet Jarvis noch? Dann nur anstellen (Blase kommt, wenn er startet).
+    if (serverState !== 'idle') {
+      send({ type: 'user', text });
+      return;
+    }
     stopSpeaking();
     add('user', text);
     send({ type: 'user', text });
