@@ -130,6 +130,78 @@ async def save_website(name: str, html: str, open_preview: bool = True) -> str:
     return f"Website gespeichert: {f}\nVorschau: {f.as_uri()}"
 
 
+# ---------- Programmieren: Projekte anlegen ----------
+PROJECTS = config.WORKSPACE / "projects"
+
+
+async def new_project(name: str, kind: str = "python", open_editor: bool = True) -> str:
+    """Legt ein neues Code-Projekt an. kind: fabric_mod | python | web | node | empty.
+    Überschreibt nie einen bestehenden Ordner."""
+    PROJECTS.mkdir(parents=True, exist_ok=True)
+    slug = _slug(name)
+    folder = PROJECTS / slug
+    if folder.exists():
+        folder = PROJECTS / f"{slug}-{int(time.time())}"
+    folder.mkdir(parents=True)
+
+    note = ""
+    if kind == "fabric_mod":
+        # Offizielle Fabric-Vorlage klonen (richtige Versionen, nichts erfunden)
+        r = subprocess.run(["git", "clone", "--depth", "1",
+                            "https://github.com/FabricMC/fabric-example-mod", str(folder)],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            return (f"Konnte die Fabric-Vorlage nicht klonen: {r.stderr.strip()[:200]}\n"
+                    "Ist Git installiert und bist du online?")
+        gitdir = folder / ".git"
+        if gitdir.exists():
+            shutil.rmtree(gitdir, ignore_errors=True)
+        note = ("Offizielle Fabric-Beispiel-Mod geklont. Als Nächstes: in gradle.properties den mod-Namen/ID "
+                "und die Minecraft-Version anpassen, in src/ die Klassen umbenennen. Zum Bauen: gradlew build "
+                "(das fertige JAR liegt dann in build/libs). Lies die Dateien, bevor du Versionen änderst.")
+    elif kind == "python":
+        (folder / "main.py").write_text(
+            '"""{}"""\n\n\ndef main():\n    print("Hallo von {}")\n\n\nif __name__ == "__main__":\n    main()\n'.format(name, name),
+            encoding="utf-8")
+        (folder / "README.md").write_text(f"# {name}\n\nStart: `python main.py`\n", encoding="utf-8")
+        note = "Python-Projekt angelegt. Start: python main.py"
+    elif kind == "web":
+        (folder / "index.html").write_text(
+            f'<!DOCTYPE html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n'
+            f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            f'<title>{name}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n'
+            f'<body>\n<h1>{name}</h1>\n<script src="app.js"></script>\n</body>\n</html>\n', encoding="utf-8")
+        (folder / "style.css").write_text("body { font-family: system-ui; margin: 2rem; }\n", encoding="utf-8")
+        (folder / "app.js").write_text("// Dein Code hier\n", encoding="utf-8")
+        note = "Web-Projekt angelegt (index.html, style.css, app.js)."
+    elif kind == "node":
+        (folder / "package.json").write_text(
+            '{\n  "name": "%s",\n  "version": "0.1.0",\n  "type": "module",\n'
+            '  "scripts": { "start": "node index.js" }\n}\n' % slug, encoding="utf-8")
+        (folder / "index.js").write_text(f'console.log("Hallo von {name}");\n', encoding="utf-8")
+        note = "Node-Projekt angelegt. Start: npm start"
+    else:
+        (folder / "README.md").write_text(f"# {name}\n", encoding="utf-8")
+        note = "Leeres Projekt angelegt."
+
+    if open_editor:
+        await open_in_editor(str(folder))
+    return f"Projekt: {folder}\n{note}"
+
+
+async def open_in_editor(path: str) -> str:
+    """Öffnet Ordner oder Datei in VS Code, sonst im Datei-Explorer."""
+    p = _expand(path)
+    code = shutil.which("code") or shutil.which("code-insiders")
+    try:
+        if code:
+            subprocess.Popen([code, str(p)], shell=(config.OS_NAME == "windows"))
+            return f"In VS Code geöffnet: {p}"
+    except Exception:
+        pass
+    return await open_target(str(p))
+
+
 # ---------- Gedächtnis ----------
 def _load_mem() -> list[dict]:
     try:

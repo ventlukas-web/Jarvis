@@ -76,6 +76,10 @@ TOOLS: list[dict] = [
      "input_schema": {"type": "object", "properties": {"command": {"type": "string"}, "cwd": {"type": "string"}, "timeout": {"type": "integer", "default": 120}}, "required": ["command"]}},
     {"name": "open_target", "description": "Öffnet eine App (Name), Datei, Ordner oder URL mit dem Standardprogramm des PCs.",
      "input_schema": {"type": "object", "properties": {"target": {"type": "string"}}, "required": ["target"]}},
+    {"name": "new_project", "description": "Legt ein neues Code-Projekt an und öffnet es im Editor. kind: fabric_mod (klont die offizielle Minecraft-Fabric-Vorlage), python, web, node oder empty.",
+     "input_schema": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string", "enum": ["fabric_mod", "python", "web", "node", "empty"]}}, "required": ["name"]}},
+    {"name": "open_in_editor", "description": "Öffnet einen Ordner oder eine Datei in VS Code (falls installiert), sonst im Datei-Explorer.",
+     "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
     {"name": "list_dir", "description": "Listet einen Ordner auf. Relative Pfade = Workspace, ~ = Benutzerordner.",
      "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}}},
     {"name": "read_file", "description": "Liest eine Textdatei.",
@@ -100,6 +104,8 @@ SUMMARY = {
     "save_website": lambda a: f"Speichere Website „{a.get('name')}“",
     "run_command": lambda a: f"Befehl: {str(a.get('command'))[:60]}",
     "open_target": lambda a: f"Öffne {a.get('target')}",
+    "new_project": lambda a: f"Lege Projekt „{a.get('name')}“ an ({a.get('kind', 'python')})",
+    "open_in_editor": lambda a: f"Öffne im Editor: {a.get('path')}",
     "write_file": lambda a: f"Schreibe {a.get('path')}",
     "read_file": lambda a: f"Lese {a.get('path')}",
     "mail_draft": lambda a: f"Mail-Entwurf an {a.get('to')}",
@@ -128,6 +134,7 @@ Arbeitsweise:
 - Websites: eine einzige HTML-Datei mit eingebettetem CSS/JS, responsiv, modern und hochwertig (gute Typografie, Google Fonts erlaubt, ruhige Farbpalette passend zur Branche, Hero, Angebot, Öffnungszeiten/Kontakt, Karte per Google-Maps-Link). Keine fremden Logos oder Fotos ohne Erlaubnis – nutze CSS-Gradients, SVG-Formen oder neutrale Platzhalter. Speichern mit save_website.
 - Dateien: du darfst auf den ganzen PC zugreifen (absolute Pfade, ~ = Benutzerordner {home}). Dein Arbeitsordner ist {ws}; relative Pfade landen dort.
 - PC-Steuerung: Für Programme ohne eigenes Werkzeug steuerst du Maus und Tastatur wie ein Mensch – erst computer_screenshot, dann klicken/tippen, dann wieder Screenshot zur Kontrolle. Lieber Tastenkürzel und open_target als viele Klicks. Websites lieber über die browser_-Werkzeuge.
+- Programmieren (Apps, Skripte, Minecraft-Mods, alles mit Code): Neues Projekt mit new_project starten (für MC-Mods kind=fabric_mod – das klont die offizielle Fabric-Vorlage mit den korrekten Versionen). Dann Code mit write_file schreiben, mit read_file/list_dir prüfen und mit run_command bauen oder ausführen (z.B. python main.py, gradlew build, npm start). Nach jedem Build die Fehlermeldungen lesen und so lange nachbessern, bis es läuft. Erfinde NIE Versionsnummern, Mappings oder APIs – lies sie aus den Projektdateien (gradle.properties, build.gradle, package.json). Schreib existierenden Code nicht blind um: erst lesen, dann gezielt ändern, nichts Funktionierendes löschen.
 - Shell-Befehle nur wenn sinnvoll; der Nutzer bestätigt sie.
 
 Grenzen (immer):
@@ -263,6 +270,8 @@ class Agent:
                 "save_website": lambda: pc.save_website(args["name"], args["html"], args.get("open_preview", True)),
                 "run_command": lambda: pc.run_command(args["command"], args.get("cwd"), int(args.get("timeout", 120))),
                 "open_target": lambda: pc.open_target(args["target"]),
+                "new_project": lambda: pc.new_project(args["name"], args.get("kind", "python")),
+                "open_in_editor": lambda: pc.open_in_editor(args["path"]),
                 "list_dir": lambda: pc.list_dir(args.get("path", ".")),
                 "read_file": lambda: pc.read_file(args["path"]),
                 "write_file": lambda: pc.write_file(args["path"], args["content"]),

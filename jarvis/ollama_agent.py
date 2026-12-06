@@ -19,7 +19,7 @@ from .tools import pc
 LOCAL_TOOL_NAMES = {
     "browser_open", "browser_read", "browser_click", "browser_type", "maps_find_places",
     "save_website", "open_target", "list_dir", "read_file", "write_file", "mail_draft",
-    "run_command", "ask_user", "remember",
+    "run_command", "ask_user", "remember", "new_project", "open_in_editor",
     "search_files", "system_info", "computer_screenshot", "mouse_click", "keyboard_type", "keyboard_keys",
 }
 
@@ -41,7 +41,7 @@ Gemerkt über {user}:
 ACTION_WORDS = re.compile(
     r"\b(öffne|oeffne|öffnen|starte|start|schließ|schliess|beende|such|suche|finde|google|youtube|browser|website|webseite|"
     r"seite|link|url|klick|tipp|schreib|speicher|erstell|mach|lösch|losch|verschieb|kopier|datei|ordner|desktop|download|"
-    r"programm|app|befehl|screenshot|bildschirm|ram|cpu|speicherplatz|akku|system|mail|e-mail|merk|maps|laden|cafés?)",
+    r"programm|programmier|code|coden|skript|script|app|mod|fabric|minecraft|projekt|gradle|python|java|html|website|baue?|build|kompilier|befehl|screenshot|bildschirm|ram|cpu|speicherplatz|akku|system|mail|e-mail|merk|maps|laden|cafés?)",
     re.I)
 
 
