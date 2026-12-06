@@ -23,6 +23,14 @@
     </svg>
     <div id="status">SAG „JARVIS“</div>
     <div id="interim"></div>
+
+    <div id="hud">
+      <div class="hudTitle">// COMMAND CENTER</div>
+      <div class="gauge" data-k="cpu"><div class="gl">CPU</div><canvas class="spark"></canvas><div class="gv">–</div></div>
+      <div class="gauge" data-k="ram"><div class="gl">RAM</div><canvas class="spark"></canvas><div class="gv">–</div></div>
+      <div class="gauge" data-k="gpu"><div class="gl">GPU</div><canvas class="spark"></canvas><div class="gv">–</div></div>
+      <div class="gauge" data-k="net"><div class="gl">NET ↓</div><canvas class="spark"></canvas><div class="gv">–</div></div>
+    </div>
   </div>
 
   <aside id="panel">
@@ -32,6 +40,12 @@
       <button id="settingsBtn" title="Einstellungen">⚙</button>
     </header>
     <div id="log"></div>
+    <div id="actions">
+      <button class="qa" data-p="Mach einen Screenshot vom Bildschirm und beschreib kurz, was offen ist.">📸 Bildschirm</button>
+      <button class="qa" data-p="Suche in Google Maps 3 Cafés in meiner Nähe ohne eigene Website und zeig mir Name, Bewertung und Telefon.">☕ Läden ohne Website</button>
+      <button class="qa" data-p="Wie viel CPU, RAM und GPU nutze ich gerade?">📊 Systemstatus</button>
+      <button class="qa" data-p="Öffne YouTube.">▶️ YouTube</button>
+    </div>
     <div id="queue" style="display:none"></div>
     <form id="bar">
       <button type="button" id="micBtn" title="Mikrofon an/aus">🎙</button>

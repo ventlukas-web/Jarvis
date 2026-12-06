@@ -123,6 +123,20 @@ async def ws_endpoint(ws: WebSocket):
 
     await hello()
 
+    async def stats_loop():
+        from . import stats
+        try:
+            stats.sample()  # erster Aufruf primt cpu_percent/net
+            while True:
+                await asyncio.sleep(1.5)
+                try:
+                    await emit({"type": "stats", "data": stats.sample()})
+                except Exception:
+                    break
+        except Exception:
+            pass
+    stats_task = asyncio.create_task(stats_loop())
+
     try:
         while True:
             msg = json.loads(await ws.receive_text())
@@ -180,6 +194,7 @@ async def ws_endpoint(ws: WebSocket):
         pass
     finally:
         _connections -= 1
+        stats_task.cancel()
         if task and not task.done():
             task.cancel()
         if _connections == 0:

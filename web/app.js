@@ -91,6 +91,7 @@
       case 'queued': renderQueue(m.items); break;
       case 'queue': renderQueue(m.items); break;
       case 'dequeued': add('user', m.text); renderQueue(m.items); break;
+      case 'stats': updateHud(m.data); break;
     }
   }
 
@@ -111,6 +112,43 @@
     });
     box.style.display = (items && items.length) ? 'flex' : 'none';
   }
+
+  // ---- Command-Center HUD ----
+  const hist = { cpu: [], ram: [], gpu: [], net: [] };
+  const HN = 48;
+  function drawSpark(canvas, data, max) {
+    const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w) return;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const g = canvas.getContext('2d'); g.scale(dpr, dpr);
+    g.clearRect(0, 0, w, h);
+    if (data.length < 2) return;
+    const grad = g.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#b57bff'); grad.addColorStop(1, '#ff6bd6');
+    g.beginPath();
+    data.forEach((v, i) => {
+      const x = i / (HN - 1) * w, y = h - Math.min(1, v / max) * (h - 2) - 1;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.strokeStyle = grad; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke();
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath();
+    g.fillStyle = 'rgba(181,123,255,.12)'; g.fill();
+  }
+  function push(key, v) { const a = hist[key]; a.push(v); if (a.length > HN) a.shift(); }
+  function set(key, label) {
+    const el = document.querySelector(`.gauge[data-k="${key}"]`);
+    if (el) el.querySelector('.gv').textContent = label;
+  }
+  function updateHud(d) {
+    if (d.cpu != null) { push('cpu', d.cpu); set('cpu', Math.round(d.cpu) + '%'); drawSpark(document.querySelector('.gauge[data-k="cpu"] .spark'), hist.cpu, 100); }
+    if (d.ram != null) { push('ram', d.ram); set('ram', `${d.ram_used}/${d.ram_total} GB`); drawSpark(document.querySelector('.gauge[data-k="ram"] .spark'), hist.ram, 100); }
+    const gEl = document.querySelector('.gauge[data-k="gpu"]');
+    if (d.gpu != null) { push('gpu', d.gpu); set('gpu', Math.round(d.gpu) + '%' + (d.gpu_temp ? ' · ' + Math.round(d.gpu_temp) + '°' : '')); drawSpark(gEl.querySelector('.spark'), hist.gpu, 100); gEl.style.display = ''; }
+    else if (gEl && !hist.gpu.length) gEl.style.display = 'none';
+    if (d.net_down != null) { push('net', d.net_down); set('net', d.net_down.toFixed(1) + ' MB/s'); drawSpark(document.querySelector('.gauge[data-k="net"] .spark'), hist.net, Math.max(1, ...hist.net)); }
+  }
+
+  document.querySelectorAll('.qa').forEach(b => b.onclick = () => userSays(b.dataset.p));
 
   function userSays(text) {
     text = text.trim();

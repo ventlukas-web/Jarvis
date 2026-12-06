@@ -25,7 +25,7 @@ LOCAL_TOOL_NAMES = {
 
 LOCAL_PROMPT = """Du bist JARVIS, der persönliche Assistent von {user}. Du läufst lokal auf seinem PC ({os}).
 
-- Antworte immer auf Deutsch, kurz und natürlich – deine Antworten werden laut vorgelesen. Keine Tabellen, keine Emojis, kein Markdown.
+- Antworte immer auf Deutsch, in 1 bis 3 kurzen Sätzen – deine Antworten werden laut vorgelesen. Keine Tabellen, keine Emojis, kein Markdown. Komm sofort zur Sache, keine Einleitung.
 - Nutze Werkzeuge nur, wenn die Aufgabe es wirklich braucht (Browser, Dateien, Programme). Für normale Fragen antworte direkt.
 - Erfinde nie Fakten, Bewertungen, Preise oder Öffnungszeiten. Wenn du etwas nicht weißt, sag es.
 - Mails nur als Entwurf. Keine Passwörter, keine Zahlungen. Vor Unumkehrbarem: ask_user.
@@ -82,7 +82,7 @@ class OllamaAgent(Agent):
             "model": self.model,
             "messages": [{"role": "system", "content": self._system()}] + self.history,
             "stream": stream,
-            "options": {"num_ctx": config.OLLAMA_CTX},
+            "options": {"num_ctx": config.OLLAMA_CTX, "num_predict": config.OLLAMA_NUM_PREDICT},
             "keep_alive": "30m",
         }
         if use_tools:

@@ -106,3 +106,22 @@ body.listening #status, body.speaking #status { color: var(--accent); text-shado
 .qchip::before { content: "wartet"; font-size: 9px; letter-spacing: .15em; text-transform: uppercase; color: var(--accent); margin-right: 2px; }
 .qchip button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
 .qchip button:hover { color: var(--accent2); }
+
+/* ---- Command-Center HUD ---- */
+#hud { position: absolute; top: 24px; left: 24px; width: 230px; display: flex; flex-direction: column; gap: 10px;
+  font-family: "Consolas", "SF Mono", monospace; pointer-events: none; }
+.hudTitle { font-size: 11px; letter-spacing: .3em; color: var(--accent); opacity: .8; margin-bottom: 2px;
+  text-shadow: 0 0 10px rgba(181,123,255,.6); }
+.gauge { background: rgba(20, 10, 36, .45); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+  backdrop-filter: blur(8px); position: relative; overflow: hidden; }
+.gauge .gl { font-size: 10px; letter-spacing: .18em; color: var(--muted); }
+.gauge .gv { position: absolute; top: 7px; right: 10px; font-size: 15px; font-weight: 600; color: var(--text);
+  text-shadow: 0 0 8px rgba(181,123,255,.5); }
+.gauge .spark { display: block; width: 100%; height: 34px; margin-top: 4px; }
+@media (max-width: 900px) { #hud { top: 10px; left: 10px; width: 150px; } .gauge .spark { height: 24px; } }
+
+/* Schnellstart-Knöpfe */
+#actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.qa { pointer-events: auto; font-size: 12px; color: var(--text); cursor: pointer;
+  background: rgba(181,123,255,.1); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; transition: .15s; }
+.qa:hover { background: rgba(181,123,255,.22); border-color: var(--accent); }
