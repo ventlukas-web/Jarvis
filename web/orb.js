@@ -11,6 +11,18 @@ const STATE = {
 };
 const current = () => STATE[document.body.dataset.state || 'idle'] || STATE.idle;
 
+// Mausposition (-1..1), für Cursor-Reaktion der Kugel
+window.jarvisMouse = { x: 0, y: 0 };
+let glowEl = null;
+addEventListener('pointermove', e => {
+  window.jarvisMouse.x = (e.clientX / innerWidth) * 2 - 1;
+  window.jarvisMouse.y = (e.clientY / innerHeight) * 2 - 1;
+  glowEl = glowEl || document.getElementById('cursorGlow');
+  if (glowEl) { glowEl.style.left = e.clientX + 'px'; glowEl.style.top = e.clientY + 'px'; glowEl.style.opacity = '1'; }
+}, { passive: true });
+addEventListener('pointerdown', () => { const g = document.getElementById('cursorGlow'); if (g) g.classList.add('tap'); });
+addEventListener('pointerup', () => { const g = document.getElementById('cursorGlow'); if (g) g.classList.remove('tap'); });
+
 try {
   const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -72,8 +84,14 @@ try {
     const pulse = window.jarvisPulse;
     spread += (s.spread + pulse * 0.12 - spread) * 0.08;
     glow += (s.glow - glow) * 0.05;
+    // Kugel neigt sich sanft zum Mauszeiger
+    const mx = window.jarvisMouse.x, my = window.jarvisMouse.y;
     points.rotation.y += dt * s.speed;
-    points.rotation.x = Math.sin(t * 0.2) * 0.25;
+    points.rotation.y += (mx * 0.6 - (points.__ty || 0)) * 0.04; points.__ty = mx * 0.6;
+    points.rotation.x += (my * 0.5 + Math.sin(t * 0.2) * 0.25 - points.rotation.x) * 0.06;
+    camera.position.x += (mx * 0.5 - camera.position.x) * 0.05;
+    camera.position.y += (-my * 0.4 - camera.position.y) * 0.05;
+    camera.lookAt(0, 0, 0);
     for (let i = 0; i < N; i++) {
       const k = spread * (1 + 0.03 * Math.sin(t * 2 + seed[i]));
       pos[i * 3] = base[i * 3] * k;
