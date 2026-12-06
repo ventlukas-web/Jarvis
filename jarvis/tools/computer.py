@@ -2,6 +2,7 @@
 
 Notbremse: Maus in eine Bildschirmecke ziehen → pyautogui bricht die laufende Aktion ab.
 """
+from __future__ import annotations
 import asyncio
 import base64
 import fnmatch

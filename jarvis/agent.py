@@ -1,4 +1,5 @@
 """Das Gehirn: Claude mit Werkzeugen, Schleife bis die Aufgabe erledigt ist."""
+from __future__ import annotations
 import asyncio
 import json
 import time

@@ -3,6 +3,7 @@
 Nutzt dieselben Werkzeuge wie der Claude-Agent, aber eine kleinere Auswahl,
 weil kleine Modelle mit zu vielen Werkzeugen durcheinanderkommen.
 """
+from __future__ import annotations
 import asyncio
 import json
 import re

@@ -1,4 +1,5 @@
 """Lokaler Server: liefert die Oberfläche und verbindet sie per WebSocket mit dem Agenten."""
+from __future__ import annotations
 import asyncio
 import json
 import os

@@ -6,6 +6,7 @@
 - start.bat wird nicht im laufenden Betrieb überschrieben, sondern als start.bat.new abgelegt
   und beim nächsten Start übernommen.
 """
+from __future__ import annotations
 import io
 import json
 import shutil

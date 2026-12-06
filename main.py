@@ -1,4 +1,5 @@
 """Startpunkt: python main.py  –  öffnet Jarvis als eigenes App-Fenster."""
+from __future__ import annotations
 import os
 import shutil
 import socket
