@@ -9,11 +9,29 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-DATA_DIR = ROOT / "data"
-WORKSPACE = ROOT / "workspace"
-SITES_DIR = WORKSPACE / "sites"
 WEB_DIR = ROOT / "web"
-for d in (DATA_DIR, WORKSPACE, SITES_DIR):
+
+
+def _user_base() -> Path:
+    """Beschreibbarer Ordner, den das Betriebssystem immer erlaubt.
+    Wichtig auf dem Mac: Downloads/Schreibtisch/Dokumente sind gesperrt,
+    ~/Library/Application Support dagegen nicht."""
+    env = os.getenv("JARVIS_DATA_DIR")
+    if env:
+        return Path(os.path.expanduser(env))
+    sys = platform.system()
+    if sys == "Darwin":
+        return Path.home() / "Library" / "Application Support" / "Jarvis"
+    if sys == "Windows":
+        return Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "Jarvis"
+    return Path(os.getenv("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "jarvis"
+
+
+BASE = _user_base()
+DATA_DIR = BASE / "data"
+WORKSPACE = BASE / "workspace"
+SITES_DIR = WORKSPACE / "sites"
+for d in (BASE, DATA_DIR, WORKSPACE, SITES_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 
