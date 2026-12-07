@@ -170,9 +170,16 @@
       const entry = { name: f.name, uploading: true, is_image: f.type.startsWith('image/'), url: f.type.startsWith('image/') ? URL.createObjectURL(f) : null };
       pending.push(entry); renderAttach();
       try {
+        let d;
         const fd = new FormData(); fd.append('file', f);
         const r = await fetch('/upload', { method: 'POST', body: fd });
-        const d = await r.json();
+        if (r.ok) { d = await r.json(); }
+        else {
+          // Fallback ohne python-multipart: als Base64 schicken
+          const data_b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(f); });
+          const r2 = await fetch('/upload_b64', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, data_b64 }) });
+          d = await r2.json();
+        }
         entry.path = d.path; entry.name = d.name; entry.is_image = d.is_image; entry.uploading = false;
       } catch (e) { entry.name += ' (Fehler)'; entry.uploading = false; }
       renderAttach();

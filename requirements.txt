@@ -10,3 +10,4 @@ pyperclip>=1.8
 psutil>=5.9
 send2trash>=1.8
 httpx>=0.25
+python-multipart>=0.0.9

@@ -30,21 +30,34 @@ async def index():
     return FileResponse(config.WEB_DIR / "index.html")
 
 
-@app.post("/upload")
-async def upload(file: UploadFile):
+def _save_upload(filename: str, data: bytes) -> dict:
     from pathlib import Path
     updir = config.WORKSPACE / "uploads"
     updir.mkdir(parents=True, exist_ok=True)
-    safe = _re.sub(r"[^\w.\- ]", "_", (file.filename or "datei"))[:120] or "datei"
+    safe = _re.sub(r"[^\w.\- ]", "_", (filename or "datei"))[:120] or "datei"
     dest = updir / safe
     i = 1
     while dest.exists():
         dest = updir / f"{Path(safe).stem}-{i}{Path(safe).suffix}"
         i += 1
-    data = await file.read()
     dest.write_bytes(data)
-    return JSONResponse({"path": str(dest), "name": dest.name,
-                         "is_image": dest.suffix.lower() in IMG_EXT, "size": len(data)})
+    return {"path": str(dest), "name": dest.name, "is_image": dest.suffix.lower() in IMG_EXT, "size": len(data)}
+
+
+try:
+    # Datei-Upload braucht python-multipart. Fehlt es, bleibt der Rest der App trotzdem lauffähig.
+    import multipart  # noqa: F401
+
+    @app.post("/upload")
+    async def upload(file: UploadFile):
+        return JSONResponse(_save_upload(file.filename or "datei", await file.read()))
+except Exception:
+    import base64 as _b64
+
+    @app.post("/upload_b64")
+    async def upload_b64(payload: dict):
+        data = _b64.b64decode((payload.get("data_b64") or "").split(",")[-1])
+        return JSONResponse(_save_upload(payload.get("name", "datei"), data))
 
 
 @app.on_event("shutdown")
