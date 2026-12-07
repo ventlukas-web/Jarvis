@@ -51,6 +51,11 @@ ACTION_WORDS = re.compile(
     re.I)
 
 
+def _strip_think(t: str) -> str:
+    import re as _r
+    return _r.sub(r"<think>.*?</think>", "", t or "", flags=_r.S).strip()
+
+
 def _ollama_user_msg(text: str, attachments: list | None) -> dict:
     """Ollama-Nutzernachricht: Bilder ins images-Feld (für multimodale Modelle), Dateien als Pfad."""
     atts = attachments or []
@@ -115,6 +120,7 @@ class OllamaAgent(Agent):
             "stream": stream,
             "options": {"num_ctx": config.OLLAMA_CTX, "num_predict": config.OLLAMA_NUM_PREDICT},
             "keep_alive": "30m",
+            "think": False,  # z.B. qwen3: internes Nachdenken aus → direkte Antwort statt leer
         }
         if use_tools:
             body["tools"] = self._tools()
@@ -122,7 +128,9 @@ class OllamaAgent(Agent):
             r = await client.post(f"{config.OLLAMA_URL}/api/chat", json=body)
             if r.status_code >= 400:
                 raise RuntimeError(r.text[:400])
-            return r.json()["message"]
+            m = r.json()["message"]
+            m["content"] = _strip_think(m.get("content") or "")
+            return m
 
         # Streaming: Text sofort anzeigen und satzweise vorlesen
         content, calls, buf = "", [], ""
@@ -152,6 +160,7 @@ class OllamaAgent(Agent):
                     break
         if buf.strip() and not calls:
             await self.emit({"type": "speak_chunk", "text": buf})
+        content = _strip_think(content)
         out = {"role": "assistant", "content": content}
         if calls:
             out["tool_calls"] = calls
@@ -182,11 +191,11 @@ class OllamaAgent(Agent):
     async def _post(self, client, messages, system) -> str:
         body = {"model": self.model, "messages": [{"role": "system", "content": system}] + messages,
                 "stream": False, "options": {"num_ctx": config.OLLAMA_CTX, "num_predict": config.OLLAMA_NUM_PREDICT},
-                "keep_alive": "30m"}
+                "keep_alive": "30m", "think": False}
         r = await client.post(f"{config.OLLAMA_URL}/api/chat", json=body)
         if r.status_code >= 400:
             raise RuntimeError(r.text[:300])
-        return (r.json().get("message", {}).get("content") or "").strip()
+        return _strip_think(r.json().get("message", {}).get("content") or "")
 
     @staticmethod
     def _parse_tool(text: str):
