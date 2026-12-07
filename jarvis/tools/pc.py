@@ -146,7 +146,19 @@ async def reveal_in_finder(path: str) -> str:
         return f"Konnte den Finder nicht öffnen: {e}"
 
 
+def _clean_site_name(name: str, html: str) -> str:
+    """Sorgt für einen sinnvollen Namen, auch wenn das Modell None/leer schickt."""
+    n = (name or "").strip()
+    if n.lower() in ("", "none", "null", "undefined", "website", "webseite", "site", "index", "seite"):
+        m = re.search(r"<title>(.*?)</title>", html, re.I | re.S)
+        n = (m.group(1).strip() if m and m.group(1).strip() else "")
+    if not n:
+        n = "website-" + time.strftime("%Y-%m-%d-%H%M")
+    return n
+
+
 async def save_website(name: str, html: str, open_preview: bool = True) -> str:
+    name = _clean_site_name(name, html)
     folder = _visible_dir() / _slug(name)
     note = ""
     try:
