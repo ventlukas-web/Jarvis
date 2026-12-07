@@ -47,7 +47,7 @@ Gemerkt über {user}:
 ACTION_WORDS = re.compile(
     r"\b(öffne|oeffne|öffnen|starte|start|schließ|schliess|beende|such|suche|finde|google|youtube|browser|website|webseite|"
     r"seite|link|url|klick|tipp|schreib|speicher|erstell|mach|lösch|losch|verschieb|kopier|datei|ordner|desktop|download|"
-    r"programm|programmier|code|coden|skript|script|app|mod|fabric|minecraft|projekt|gradle|python|java|html|website|baue?|build|kompilier|befehl|screenshot|bildschirm|ram|cpu|speicherplatz|akku|system|mail|e-mail|merk|maps|laden|cafés?)",
+    r"programm|programmier|code|coden|skript|script|app|mod|fabric|minecraft|projekt|gradle|python|java|html|website|webseite|seite|baue?|build|kompilier|befehl|screenshot|bildschirm|ram|cpu|speicherplatz|akku|system|mail|e-mail|merk|maps|laden|lokal|café|cafe|cafés?|restaurant|bar|hotel|geschäft|öffne|oeffne|datei|ordner)",
     re.I)
 
 
@@ -198,28 +198,53 @@ class OllamaAgent(Agent):
         return _strip_think(r.json().get("message", {}).get("content") or "")
 
     @staticmethod
-    def _parse_tool(text: str):
+    def _json_from(raw: str) -> dict:
+        try:
+            return json.loads(raw)
+        except Exception:
+            depth = 0
+            for i, c in enumerate(raw):
+                depth += (c == "{") - (c == "}")
+                if c == "}" and depth == 0:
+                    try:
+                        return json.loads(raw[:i + 1])
+                    except Exception:
+                        return {}
+        return {}
+
+    @classmethod
+    def _parse_tool(cls, text: str):
+        """Versteht mehrere Schreibweisen, die Modelle für Werkzeugaufrufe nutzen."""
+        # 1) unser Format: §TOOL name {json}
         m = re.search(r"§\s*TOOL\s+([a-zA-Z_]+)\s*(\{.*\})?", text, re.S)
-        if not m:
-            return None
-        name = m.group(1)
-        args = {}
-        if m.group(2):
-            try:
-                args = json.loads(m.group(2))
-            except Exception:
-                # bis zur passenden schließenden Klammer versuchen
-                raw = m.group(2)
-                depth = 0
-                for i, c in enumerate(raw):
-                    depth += (c == "{") - (c == "}")
-                    if depth == 0:
-                        try:
-                            args = json.loads(raw[:i + 1])
-                        except Exception:
-                            args = {}
-                        break
-        return {"name": name, "args": args}
+        if m:
+            return {"name": m.group(1), "args": cls._json_from(m.group(2)) if m.group(2) else {}}
+        # 2) <ask_user> … </ask_user>
+        m = re.search(r"<ask_user>\s*(.*?)\s*</ask_user>", text, re.S | re.I)
+        if m:
+            return {"name": "ask_user", "args": {"question": m.group(1).strip()}}
+        # 3) <run_tool> name --arg="wert" … </run_tool>  oder  <tool_call> {json} </tool_call>
+        m = re.search(r"<(?:run_tool|tool_call|tool)>\s*(.*?)\s*</(?:run_tool|tool_call|tool)>", text, re.S | re.I)
+        if m:
+            body = m.group(1).strip()
+            if body.startswith("{"):
+                d = cls._json_from(body)
+                name = d.get("name") or d.get("tool") or ""
+                return {"name": name, "args": d.get("args") or d.get("arguments") or {}} if name else None
+            parts = body.split(None, 1)
+            name = parts[0].strip()
+            args = {}
+            for am in re.finditer(r'--([a-zA-Z_]+)\s*=\s*("[^"]*"|\'[^\']*\'|\S+)', body):
+                v = am.group(2).strip('"\'')
+                args[am.group(1)] = True if v.lower() == "true" else False if v.lower() == "false" else v
+            return {"name": name, "args": args}
+        # 4) nacktes {"name":..., "arguments":...}
+        m = re.search(r'\{[^{}]*"name"\s*:\s*"([a-zA-Z_]+)".*\}', text, re.S)
+        if m:
+            d = cls._json_from(text[m.start():])
+            if d.get("name"):
+                return {"name": d["name"], "args": d.get("args") or d.get("arguments") or {}}
+        return None
 
     async def _handle_text_tools(self, client, final_holder):
         """Werkzeug-Schleife über Textbefehle statt eingebautem Function-Calling."""
@@ -264,7 +289,9 @@ class OllamaAgent(Agent):
                     return
                 for round_i in range(config.MAX_TOOL_ROUNDS):
                     try:
-                        use_tools = self.tools_ok and (round_i > 0 or self._needs_tools(user_text))
+                        # Werkzeugfähigen Modellen (qwen/llama) immer die Werkzeuge mitgeben,
+                        # sonst erfinden sie Werkzeug-Text statt sie wirklich aufzurufen.
+                        use_tools = self.tools_ok
                         msg = await self._chat(client, use_tools)
                     except httpx.ConnectError:
                         raise RuntimeError("Ollama läuft nicht. Starte die Ollama-App (Lama-Symbol unten rechts) und versuch es nochmal.")
@@ -313,6 +340,20 @@ class OllamaAgent(Agent):
                             streamed = False
                             break
                     if not calls:
+                        # Sicherheitsnetz: Modell hat den Werkzeugaufruf als Text geschrieben
+                        # (z.B. <run_tool>/<ask_user>) statt ihn echt aufzurufen → trotzdem ausführen.
+                        textcall = self._parse_tool(text)
+                        if textcall and textcall.get("name"):
+                            await self.emit({"type": "status", "state": "working"})
+                            res = await self._run_tool({"name": textcall["name"], "input": textcall["args"], "id": "tx"})
+                            content = res.get("content")
+                            if isinstance(content, list):
+                                content = " ".join(b.get("text", "[Bild]") for b in content)
+                            self.history.append({"role": "user",
+                                                 "content": f"WERKZEUG-ERGEBNIS ({textcall['name']}):\n{str(content)[:2000]}\n"
+                                                            "Mach weiter oder antworte normal, wenn fertig."})
+                            await self.emit({"type": "status", "state": "thinking"})
+                            continue
                         final_text = text or "Sag es mir gern nochmal anders, dann versuch ich's direkt."
                         streamed = bool(text)
                         break
