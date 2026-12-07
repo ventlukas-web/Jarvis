@@ -161,6 +161,79 @@ class OllamaAgent(Agent):
         """Werkzeuge nur mitschicken, wenn die Anfrage nach einer Aktion klingt – spart viel Rechenzeit."""
         return bool(ACTION_WORDS.search(text))
 
+    # ---- Text-Werkzeuge: Umweg für Modelle ohne eingebautes Function-Calling (z.B. Gemma) ----
+    def _tool_catalog(self) -> str:
+        lines = []
+        for t in self._tools():
+            fn = t["function"]
+            props = (fn.get("parameters") or {}).get("properties") or {}
+            args = ", ".join(props.keys())
+            lines.append(f"- {fn['name']}({args}): {fn['description']}")
+        return "\n".join(lines)
+
+    def _text_tool_system(self) -> str:
+        return (self._system() + "\n\n### Werkzeuge über Text\n"
+                "Du kannst echte Aktionen am PC ausführen. Wenn du ein Werkzeug brauchst, antworte in GENAU einer Zeile, "
+                "die so beginnt, und mit nichts anderem davor:\n"
+                '§TOOL <name> {"arg": "wert", ...}\n'
+                "Danach bekommst du das Ergebnis und machst weiter. Wenn die Aufgabe erledigt ist, antworte normal "
+                "ohne §TOOL. Erfinde keine Ergebnisse, nutze die Werkzeuge. Verfügbare Werkzeuge:\n" + self._tool_catalog())
+
+    async def _post(self, client, messages, system) -> str:
+        body = {"model": self.model, "messages": [{"role": "system", "content": system}] + messages,
+                "stream": False, "options": {"num_ctx": config.OLLAMA_CTX, "num_predict": config.OLLAMA_NUM_PREDICT},
+                "keep_alive": "30m"}
+        r = await client.post(f"{config.OLLAMA_URL}/api/chat", json=body)
+        if r.status_code >= 400:
+            raise RuntimeError(r.text[:300])
+        return (r.json().get("message", {}).get("content") or "").strip()
+
+    @staticmethod
+    def _parse_tool(text: str):
+        m = re.search(r"§\s*TOOL\s+([a-zA-Z_]+)\s*(\{.*\})?", text, re.S)
+        if not m:
+            return None
+        name = m.group(1)
+        args = {}
+        if m.group(2):
+            try:
+                args = json.loads(m.group(2))
+            except Exception:
+                # bis zur passenden schließenden Klammer versuchen
+                raw = m.group(2)
+                depth = 0
+                for i, c in enumerate(raw):
+                    depth += (c == "{") - (c == "}")
+                    if depth == 0:
+                        try:
+                            args = json.loads(raw[:i + 1])
+                        except Exception:
+                            args = {}
+                        break
+        return {"name": name, "args": args}
+
+    async def _handle_text_tools(self, client, final_holder):
+        """Werkzeug-Schleife über Textbefehle statt eingebautem Function-Calling."""
+        system = self._text_tool_system()
+        for _ in range(config.MAX_TOOL_ROUNDS):
+            raw = await self._post(client, self.history, system)
+            call = self._parse_tool(raw)
+            if not call:
+                self.history.append({"role": "assistant", "content": raw})
+                final_holder["text"] = raw or "Erledigt."
+                return
+            await self.emit({"type": "status", "state": "working"})
+            res = await self._run_tool({"name": call["name"], "input": call["args"], "id": "t"})
+            content = res.get("content")
+            if isinstance(content, list):
+                content = " ".join(b.get("text", "[Bild]") for b in content)
+            self.history.append({"role": "assistant", "content": raw})
+            self.history.append({"role": "user",
+                                 "content": f"WERKZEUG-ERGEBNIS ({call['name']}):\n{str(content)[:2000]}\n"
+                                            "Mach weiter oder antworte normal ohne §TOOL, wenn fertig."})
+            await self.emit({"type": "status", "state": "thinking"})
+        final_holder["text"] = "Das hat zu viele Schritte gebraucht, ich höre hier auf."
+
     async def handle(self, user_text: str, attachments: list | None = None):
         self.history.append(_ollama_user_msg(user_text, attachments))
         self._trim(30)
@@ -168,6 +241,18 @@ class OllamaAgent(Agent):
         final_text, streamed = "", False
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=5)) as client:
+                # Modell ohne eingebaute Werkzeuge + Aktion gefragt → Text-Umweg
+                if not self.tools_ok and self._needs_tools(user_text):
+                    holder = {}
+                    try:
+                        await self._handle_text_tools(client, holder)
+                        final_text = holder.get("text", "")
+                    except httpx.ConnectError:
+                        raise RuntimeError("Ollama läuft nicht. Starte die Ollama-App und versuch es nochmal.")
+                    if final_text:
+                        await self.emit({"type": "assistant", "text": final_text, "speak": True})
+                    await self.emit({"type": "status", "state": "idle"})
+                    return
                 for round_i in range(config.MAX_TOOL_ROUNDS):
                     try:
                         use_tools = self.tools_ok and (round_i > 0 or self._needs_tools(user_text))
@@ -176,8 +261,17 @@ class OllamaAgent(Agent):
                         raise RuntimeError("Ollama läuft nicht. Starte die Ollama-App (Lama-Symbol unten rechts) und versuch es nochmal.")
                     except RuntimeError as e:
                         if self.tools_ok and "tool" in str(e).lower():
+                            # Modell kann keine eingebauten Werkzeuge → auf Text-Umweg wechseln
                             self.tools_ok = False
-                            await self.emit({"type": "tool", "text": f"{self.model} kann keine Werkzeuge – nur Chat"})
+                            await self.emit({"type": "tool", "text": "Wechsle auf Text-Werkzeuge …"})
+                            if self._needs_tools(user_text):
+                                holder = {}
+                                await self._handle_text_tools(client, holder)
+                                final_text = holder.get("text", "")
+                                if final_text:
+                                    await self.emit({"type": "assistant", "text": final_text, "speak": True})
+                                await self.emit({"type": "status", "state": "idle"})
+                                return
                             msg = await self._chat(client, False)
                         else:
                             raise
