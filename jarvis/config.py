@@ -62,7 +62,7 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b").strip()
 OLLAMA_CTX = int(os.getenv("OLLAMA_CTX", "8192"))
 OLLAMA_TOOLS = _bool("OLLAMA_TOOLS", True)
-OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "400"))  # max. Antwortlänge lokal (kürzer = schneller)
+OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "-1"))  # -1 = keine Grenze; 400 war zu kurz für ganze Webseiten
 
 # App-Fenster schließen = Jarvis beendet sich
 EXIT_ON_CLOSE = _bool("JARVIS_EXIT_ON_CLOSE", True)
