@@ -83,12 +83,29 @@ async def choose_provider() -> tuple[str, str, list[str]]:
     provider = saved.get("provider") or config.PROVIDER
     if provider not in ("ollama", "claude"):
         provider = "ollama" if models else "claude"
-    model = saved.get("ollama_model") or config.OLLAMA_MODEL
-    if models and model not in models:
-        # gleiches Modell mit anderem Tag (z.B. "gemma4:latest") bevorzugen
-        base = model.split(":")[0]
-        model = next((m for m in models if m.split(":")[0] == base), models[0])
+    # Hat der Nutzer im Zahnrad selbst gewählt, gilt das. Sonst bestes werkzeugfähiges Modell nehmen.
+    if saved.get("ollama_model"):
+        model = saved["ollama_model"]
+        if models and model not in models:
+            base = model.split(":")[0]
+            model = next((m for m in models if m.split(":")[0] == base), models[0])
+    else:
+        model = _best_model(models) or config.OLLAMA_MODEL
     return provider, model, models
+
+
+# Werkzeugfähige Modelle, von gut nach einfach – Gemma kann Werkzeuge nur über den Text-Umweg
+_PREFERRED = ["qwen3", "qwen2.5", "llama3.1", "llama3.2", "mistral", "gpt-oss", "command-r"]
+
+
+def _best_model(models: list[str]) -> str | None:
+    if not models:
+        return None
+    for pref in _PREFERRED:
+        for m in models:
+            if m.split(":")[0].lower().startswith(pref):
+                return m
+    return models[0]
 
 
 @app.websocket("/ws")
