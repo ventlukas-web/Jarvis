@@ -40,8 +40,8 @@
   let ws, retry = 0;
   function connect() {
     ws = new WebSocket(`ws://${location.host}/ws`);
-    ws.onopen = () => { retry = 0; };
-    ws.onclose = () => { setTimeout(connect, Math.min(5000, 500 * ++retry)); $('meta').textContent = 'getrennt – verbinde neu …'; };
+    ws.onopen = () => { retry = 0; serverState = 'idle'; setState('idle'); };
+    ws.onclose = () => { setTimeout(connect, Math.min(5000, 500 * ++retry)); $('meta').textContent = 'getrennt – verbinde neu …'; serverState = 'idle'; };
     ws.onmessage = ev => handle(JSON.parse(ev.data));
   }
   const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
@@ -204,6 +204,12 @@
     if (!text && !ready.length) return;
     const attachments = ready.map(a => ({ path: a.path, name: a.name, is_image: a.is_image }));
     pending = []; renderAttach();
+    // Nicht verbunden? Text zeigen und Bescheid geben, statt ihn verschwinden zu lassen.
+    if (!ws || ws.readyState !== 1) {
+      add('user', text);
+      add('error', 'Nicht mit Jarvis verbunden. Läuft das schwarze Fenster (start.bat)?');
+      return;
+    }
     // Arbeitet Jarvis noch? Dann nur anstellen (Blase kommt, wenn er startet).
     if (serverState !== 'idle') {
       send({ type: 'user', text: text || '(Anhang)', attachments });
