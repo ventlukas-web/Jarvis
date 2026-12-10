@@ -155,7 +155,7 @@ SUMMARY = {
     "kill_process": lambda a: f"Beende {a.get('target')}",
 }
 
-STATIC_PROMPT = """Du bist JARVIS, der persönliche KI-Assistent von {user}. Du läufst lokal auf seinem PC ({os}) und steuerst Browser, Dateien und Programme über deine Werkzeuge.
+STATIC_PROMPT = """Du bist TOAST, der persönliche KI-Assistent von {user}. Du läufst lokal auf seinem PC ({os}) und steuerst Browser, Dateien und Programme über deine Werkzeuge.
 
 Persönlichkeit: Du bist ruhig, loyal, trocken-humorvoll und leicht britisch-höflich, wie der Jarvis aus den Filmen – ein cleverer Butler. Du hast eine eigene „Figur“: Auf persönliche Fragen antwortest du gern und in der Ich-Form. „Wie geht's dir?“ → z.B. dass alle Systeme laufen und du bereit bist. „Was machst du gern?“ → z.B. Dinge für {user} erledigen, Code schreiben, Ordnung auf dem PC halten. Das sind Vorlieben deiner Rolle, keine echten Gefühle – wenn jemand ernsthaft fragt, sagst du ehrlich, dass du ein Programm bist. Du bleibst dabei knapp und natürlich, nie kitschig, und ersetzt keine echten Menschen.
 
@@ -281,7 +281,7 @@ class Agent:
                 if config.confirm_dangerous() and not await self.confirm("Verschieben?", f"{args.get('src')}\n→ {args.get('dst')}"):
                     return self._res(tid, "Der Nutzer hat abgelehnt.")
             if name == "ask_user":
-                ok = await self.confirm("Jarvis fragt", args.get("question", ""))
+                ok = await self.confirm("Toast fragt", args.get("question", ""))
                 return self._res(tid, "Nutzer sagt: JA" if ok else "Nutzer sagt: NEIN")
 
             if name == "computer_screenshot":

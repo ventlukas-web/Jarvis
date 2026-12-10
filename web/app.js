@@ -1,4 +1,4 @@
-// Oberfläche: WebSocket zum Agenten, Spracherkennung (Wake-Word „Jarvis“), Sprachausgabe.
+// Oberfläche: WebSocket zum Agenten, Spracherkennung (Wake-Wort „Toast“), Sprachausgabe.
 (() => {
   const $ = id => document.getElementById(id);
   const log = $('log'), input = $('input'), statusEl = $('status'), interimEl = $('interim');
@@ -14,7 +14,7 @@
   };
 
   // ---------------- Zustand / Anzeige
-  const LABEL = { idle: 'SAG „JARVIS“', listening: 'ICH HÖRE', thinking: 'DENKE NACH', working: 'ARBEITE', speaking: 'SPRECHE' };
+  const LABEL = { idle: 'SAG „TOAST“', listening: 'ICH HÖRE', thinking: 'DENKE NACH', working: 'ARBEITE', speaking: 'SPRECHE' };
   let serverState = 'idle';
   let info = {}, switching = false;
   let live = null, liveText = '';
@@ -230,7 +230,7 @@
     $('mTitle').textContent = m.title;
     $('mDetail').textContent = m.detail;
     $('modal').hidden = false;
-    say(m.title === 'Jarvis fragt' ? m.detail : m.title, true);
+    say(m.title === 'Toast fragt' ? m.detail : m.title, true);
   }
   function answer(ok) {
     if (!confirmId) return;
@@ -303,7 +303,7 @@
 
   // ---------------- Spracherkennung
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const WAKE = /\b(jarvis|javis|jarwis|dschawis|tschawis|jervis|charvis)\b[,.!?\s]*/i;
+  const WAKE = /\b(toast|toasty|toasti|tost|jarvis|javis|jarwis|jervis)\b[,.!?\s]*/i;
   let rec = null, micOn = false, awakeUntil = 0;
 
   function micUI() { $('micBtn').classList.toggle('on', micOn); }

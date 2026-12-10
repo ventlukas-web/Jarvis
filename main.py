@@ -84,7 +84,7 @@ if __name__ == "__main__":
     auto_update()
     import uvicorn
 
-    print(f"\n  J.A.R.V.I.S. v{config.VERSION}  –  {URL}")
+    print(f"\n  T.O.A.S.T. v{config.VERSION}  –  {URL}")
     print("  Fenster schließen = Jarvis beenden.  Dieses Konsolenfenster nicht schließen.\n")
     if "--no-window" not in sys.argv:
         threading.Thread(target=lambda: (time.sleep(1.2), open_window()), daemon=True).start()
