@@ -223,6 +223,7 @@ async def ws_endpoint(ws: WebSocket):
                 for fut in pending.values():
                     if not fut.done():
                         fut.set_result(False)
+                await emit({"type": "status", "state": "idle"})
             elif kind == "unqueue":
                 i = msg.get("index")
                 if isinstance(i, int) and 0 <= i < len(queue):

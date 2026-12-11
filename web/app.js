@@ -221,7 +221,12 @@
   }
 
   $('bar').addEventListener('submit', e => { e.preventDefault(); userSays(input.value); input.value = ''; });
-  $('stopBtn').onclick = () => { stopSpeaking(); send({ type: 'stop' }); };
+  function hardStop() {
+    stopSpeaking(); send({ type: 'stop' });
+    serverState = 'idle'; setState('idle');   // UI sofort entsperren, nicht auf Server warten
+    renderQueue([]);
+  }
+  $('stopBtn').onclick = hardStop;
 
   // ---------------- Bestätigungs-Dialog
   let confirmId = null;
@@ -351,7 +356,7 @@
       return;
     }
     if (/^(jarvis[,\s]*)?(stopp?|abbrechen|halt)[.!]?$/i.test(text)) {
-      send({ type: 'stop' }); add('tool', 'Stopp'); return;
+      hardStop(); add('tool', 'Stopp'); return;
     }
     if (!settings.wake) { userSays(text); return; }
 
@@ -412,7 +417,7 @@
 
   document.addEventListener('keydown', e => {
     if (!$('modal').hidden) { if (e.key === 'Enter') answer(true); if (e.key === 'Escape') answer(false); }
-    else if (e.key === 'Escape') { stopSpeaking(); send({ type: 'stop' }); }
+    else if (e.key === 'Escape') { hardStop(); }
   });
 
   connect();

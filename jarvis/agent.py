@@ -251,6 +251,7 @@ class Agent:
         except asyncio.CancelledError:
             self._repair_history()
             await self.emit({"type": "assistant", "text": "Abgebrochen.", "speak": True})
+            await self.emit({"type": "status", "state": "idle"})
             raise
         except Exception as e:
             self._repair_history()

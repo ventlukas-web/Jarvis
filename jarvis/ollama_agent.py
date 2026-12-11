@@ -385,6 +385,7 @@ class OllamaAgent(Agent):
                     final_text = "Ich habe zu viele Schritte gebraucht und höre hier auf."
         except asyncio.CancelledError:
             await self.emit({"type": "assistant", "text": "Abgebrochen.", "speak": True})
+            await self.emit({"type": "status", "state": "idle"})
             raise
         except Exception as e:
             traceback.print_exc()
