@@ -123,8 +123,11 @@
     const g = canvas.getContext('2d'); g.scale(dpr, dpr);
     g.clearRect(0, 0, w, h);
     if (data.length < 2) return;
+    const cs = getComputedStyle(document.documentElement);
+    const a1 = cs.getPropertyValue('--accent').trim() || '#b57bff';
+    const a2 = cs.getPropertyValue('--accent2').trim() || '#ff6bd6';
     const grad = g.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, '#b57bff'); grad.addColorStop(1, '#ff6bd6');
+    grad.addColorStop(0, a1); grad.addColorStop(1, a2);
     g.beginPath();
     data.forEach((v, i) => {
       const x = i / (HN - 1) * w, y = h - Math.min(1, v / max) * (h - 2) - 1;
@@ -132,7 +135,7 @@
     });
     g.strokeStyle = grad; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke();
     g.lineTo(w, h); g.lineTo(0, h); g.closePath();
-    g.fillStyle = 'rgba(181,123,255,.12)'; g.fill();
+    g.globalAlpha = .12; g.fillStyle = a1; g.fill(); g.globalAlpha = 1;
   }
   function push(key, v) { const a = hist[key]; a.push(v); if (a.length > HN) a.shift(); }
   function set(key, label) {

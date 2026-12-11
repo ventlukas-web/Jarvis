@@ -1,11 +1,11 @@
 :root {
-  --bg: #07040e;
-  --panel: rgba(18, 10, 32, 0.72);
-  --line: rgba(190, 140, 255, 0.16);
-  --text: #ece4ff;
-  --muted: #8f80aa;
   --accent: #b57bff;
   --accent2: #ff6bd6;
+  --bg: color-mix(in srgb, var(--accent) 7%, #050208);
+  --panel: color-mix(in srgb, var(--accent) 14%, rgba(10, 6, 20, 0.82));
+  --line: color-mix(in srgb, var(--accent) 22%, transparent);
+  --text: color-mix(in srgb, var(--accent) 10%, #f4f0ff);
+  --muted: color-mix(in srgb, var(--accent) 28%, #9a93a8);
   --warn: var(--accent2);
 }
 * { box-sizing: border-box; }
@@ -79,9 +79,9 @@ header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; bord
 body.working .ring { stroke: var(--accent2); }
 .brand { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand .by { -webkit-text-fill-color: var(--muted); }
-#panel { box-shadow: -20px 0 60px rgba(120, 60, 220, .12); backdrop-filter: blur(18px) saturate(140%); }
+#panel { box-shadow: -20px 0 60px color-mix(in srgb, var(--accent) 40%, transparent); backdrop-filter: blur(18px) saturate(140%); }
 .msg { border-radius: 14px; }
-.msg.user { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, transparent), color-mix(in srgb, var(--accent2) 18%, transparent)); border: 1px solid rgba(220, 170, 255, .18); }
+.msg.user { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, transparent), color-mix(in srgb, var(--accent2) 18%, transparent)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .msg.jarvis { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
 #input { border-radius: 12px; background: rgba(255, 255, 255, .04); }
 #input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
@@ -92,7 +92,7 @@ body.working .ring { stroke: var(--accent2); }
 body.listening #status, body.speaking #status { color: var(--accent); text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
 .card { background: linear-gradient(160deg, #170c2b, #0e0719); border-color: var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 .actions .primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #1a0830; }
-.card select { background: #1a0f2e; }
+.card select { background: color-mix(in srgb, var(--accent) 18%, #0c0716); }
 .msg.tool::before { color: var(--accent2); }
 #log::-webkit-scrollbar { width: 8px; }
 #log::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 25%, transparent); border-radius: 8px; }
@@ -136,7 +136,7 @@ body.listening #status, body.speaking #status { color: var(--accent); text-shado
 
 /* Hover-Belebung */
 .msg { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-.msg.user:hover, .msg.jarvis:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(120,60,220,.22); }
+.msg.user:hover, .msg.jarvis:hover { transform: translateY(-2px); box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 55%, transparent); }
 .gauge { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .gauge:hover { transform: translateY(-3px) scale(1.02); border-color: var(--accent); box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent); }
 .qa { transition: transform .15s ease, background .15s, border-color .15s, box-shadow .15s; }

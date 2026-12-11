@@ -54,7 +54,7 @@ try {
     const g = c.getContext('2d');
     const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.3, 'rgba(205,160,255,.85)');
+    grad.addColorStop(0.3, 'rgba(255,255,255,.85)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
@@ -121,13 +121,15 @@ try {
   const g = canvas.getContext('2d');
   const pts = Array.from({ length: 900 }, () => ({ a: Math.random() * 6.28, r: Math.sqrt(Math.random()), s: Math.random() }));
   let t = 0;
+  const acc = () => (getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#b57bff');
   (function draw() {
     const w = canvas.width = canvas.clientWidth, h = canvas.height = canvas.clientHeight;
     const R = Math.min(w, h) * 0.22, st = current();
     window.jarvisPulse *= 0.9;
     t += 0.016 * st.speed * 3;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = `rgba(181,123,255,${0.4 + st.glow * 0.5})`;
+    g.globalAlpha = 0.4 + st.glow * 0.5;
+    g.fillStyle = acc();
     for (const p of pts) {
       const rr = R * p.r * (st.spread + window.jarvisPulse * 0.1);
       const x = w / 2 + Math.cos(p.a + t * (0.5 + p.s)) * rr;
