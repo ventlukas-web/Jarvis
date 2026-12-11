@@ -162,3 +162,9 @@ body.listening #status, body.speaking #status { color: var(--accent); text-shado
   background: rgba(20,10,36,.82); border: 2px dashed var(--accent); border-radius: 14px; margin: 8px;
   color: var(--accent); font-size: 18px; letter-spacing: .1em; }
 #panel.dragging #dropHint { display: grid; }
+
+/* Farbauswahl in Einstellungen */
+#swatches{display:flex;gap:7px;align-items:center}
+.sw{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.2);cursor:pointer;padding:0}
+.sw:hover{transform:scale(1.12)}
+#customColor{width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0}

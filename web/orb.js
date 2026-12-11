@@ -77,6 +77,16 @@ try {
 
   let spread = 1, glow = 0.6, t = 0, last = performance.now();
   const warm = new THREE.Color(0xff6bd6), cool = new THREE.Color(0xb57bff);
+  function readAccents(){
+    try{
+      const cs = getComputedStyle(document.documentElement);
+      const a = cs.getPropertyValue('--accent').trim(), b = cs.getPropertyValue('--accent2').trim();
+      if(a) cool.set(a); if(b) warm.set(b);
+    }catch(e){}
+  }
+  readAccents();
+  addEventListener('jarvis-accent', readAccents);
+  setInterval(readAccents, 1500);  // Farbwechsel aus den Einstellungen übernehmen
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
     const s = current();

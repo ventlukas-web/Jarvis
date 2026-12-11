@@ -420,6 +420,19 @@
     else if (e.key === 'Escape') { hardStop(); }
   });
 
+  // ---- Akzentfarbe ----
+  function applyAccent(a, b) {
+    document.documentElement.style.setProperty('--accent', a);
+    document.documentElement.style.setProperty('--accent2', b || a);
+    document.documentElement.style.setProperty('--warn', b || a);
+    store.set('accentA', a); store.set('accentB', b || a);
+    if ($('customColor')) $('customColor').value = a;
+    try { dispatchEvent(new Event('jarvis-accent')); } catch (e) {}
+  }
+  document.querySelectorAll('.sw').forEach(s => s.onclick = () => applyAccent(s.dataset.a, s.dataset.b));
+  if ($('customColor')) $('customColor').oninput = e => applyAccent(e.target.value, e.target.value);
+  const savedA = store.get('accentA', ''); if (savedA) applyAccent(savedA, store.get('accentB', savedA));
+
   connect();
   if (settings.mic) startMic();
 })();
